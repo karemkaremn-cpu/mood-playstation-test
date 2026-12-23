@@ -29,7 +29,7 @@ jobs:
       - name: Prepare website
         run: |
           mkdir -p _site
-unzip -o 'Mood_PlayStation_CLOSE_DAY_SAVE_FIX_CANDIDATE(1).zip' -d _site
+          unzip -o 'Mood_PlayStation_CLOSE_DAY_SAVE_FIX_CANDIDATE(1).zip' -d _site
           test -f _site/index.html
           test -f _site/manifest.webmanifest
           test -f _site/sw.js
