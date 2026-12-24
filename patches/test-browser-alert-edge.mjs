@@ -53,6 +53,19 @@ async function startSession() {
   }, { key: stateKey, count: before.sessions.length + 1 }, { timeout: 10000 });
   return (await state()).sessions.at(-1);
 }
+async function finishSession(sessionId) {
+  let details = page.locator(`[data-details-for="${sessionId}"]`);
+  if (!(await details.isVisible())) {
+    await page.locator(`[data-toggle-card="${sessionId}"]`).click();
+    await details.waitFor({ state: 'visible' });
+  }
+  await details.locator('[data-act="open-checkout"]').click();
+  await page.locator('#co-finish-btn').waitFor({ state: 'visible' });
+  await page.locator('#co-finish-btn').click();
+  await page.waitForFunction(({ key, id }) => {
+    try { return !JSON.parse(localStorage.getItem(key)).sessions.some(s => String(s.id) === String(id)); } catch { return false; }
+  }, { key: stateKey, id: sessionId }, { timeout: 10000 });
+}
 async function expireSession(sessionId) {
   await page.evaluate(async ({ stateKey, metaKey, dbName, sessionId }) => {
     const data = JSON.parse(localStorage.getItem(stateKey));
@@ -103,6 +116,8 @@ try {
   assert.deepEqual(muted.vibration.filter(value => value !== 0), [], 'muted alert must not issue an active vibration pattern');
   assert.equal(muted.audio, 0, 'muted alert must not create audio oscillators');
   console.log('PASS mute disables both audio and vibration for a newly expired session');
+  await finishSession(session.id);
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).sessions.length === 0, stateKey);
 
   // Re-enable alerts and prove that both supported in-page channels fire.
   await page.locator('#sound-btn').click();
