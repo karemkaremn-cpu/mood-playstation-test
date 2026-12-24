@@ -69,10 +69,10 @@ if s.count(old) != 1:
 
 # Preserve the recovery-snapshot warning when the successful start action also
 # shows its normal alarm-scheduling toast after the awaited durable save.
-needle_counter = "      let saveInFlight = false;\\n"
+needle_counter = "      let saveInFlight = false;\n"
 if s.count(needle_counter) != 1:
     raise SystemExit("Expected one save queue declaration")
-s = s.replace(needle_counter, needle_counter + "      let recoveryBackupWarningCount = 0;\\n")
+s = s.replace(needle_counter, needle_counter + "      let recoveryBackupWarningCount = 0;\n")
 old_warning = "            if (!backupsUpdated) showToast('تم حفظ البيانات الحالية، لكن تعذر تحديث إحدى النسخ الاحتياطية.');"
 new_warning = """            if (!backupsUpdated) {
               recoveryBackupWarningCount += 1;
