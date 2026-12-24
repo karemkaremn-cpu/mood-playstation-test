@@ -33,6 +33,9 @@ jobs:
           test -f _site/index.html
           test -f _site/manifest.webmanifest
           test -f _site/sw.js
+          test -f patches/browser-repository.js
+          cp patches/browser-repository.js _site/src/storage/browser-repository.js
+          node --check _site/src/storage/browser-repository.js
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
