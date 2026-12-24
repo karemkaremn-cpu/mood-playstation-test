@@ -34,13 +34,13 @@ needle = """      /* Finished sessions history */
 """
 helper = """      /* Delete one ended session with undo and a matching closed-day snapshot update. */
       async function deleteFinishedSessionRecord(historyId) {
-        const target = (appState.history || []).find((item) => item.id === historyId && item.kind !== 'sale');
+        const target = (appState.history || []).find((item) => String(item.id) === String(historyId) && item.kind !== 'sale');
         if (!target) return;
         const previousState = clone(appState);
         const recordDate = target.workDate || getLocalDateKey(target.endedAt || target.time || Date.now());
         try {
           pushUndoSnapshot('حذف سجل جلسة منتهية');
-          appState.history = appState.history.filter((item) => item.id !== historyId);
+          appState.history = appState.history.filter((item) => String(item.id) !== String(historyId));
           const closureIndex = (appState.dailyClosures || []).findIndex((item) => item.workDate === recordDate);
           if (closureIndex >= 0) {
             const previousClosure = appState.dailyClosures[closureIndex];
