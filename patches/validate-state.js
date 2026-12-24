@@ -19,7 +19,7 @@ export function validateBusinessState(value) {
   if (value.dailyClosures != null && (!Array.isArray(value.dailyClosures) || !value.dailyClosures.every(entry =>
     obj(entry) && validDateKey(entry.workDate) && finiteNonNegative(entry.closedAt) &&
     obj(entry.summary) && Object.values(entry.summary).length > 0 &&
-    Object.values(entry.summary).every(Number.isFinite.bind(Number))))) return { ok: false, reason: 'invalid-daily-closures' };
+    Object.values(entry.summary).every(v => Number.isFinite(Number(v)))))) return { ok: false, reason: 'invalid-daily-closures' };
   if (value.expenses != null && (!Array.isArray(value.expenses) || !value.expenses.every(entry =>
     obj(entry) && typeof entry.title === 'string' && entry.title.trim().length > 0 &&
     finiteNonNegative(entry.amount) && (entry.time == null || finiteNonNegative(entry.time)) &&
