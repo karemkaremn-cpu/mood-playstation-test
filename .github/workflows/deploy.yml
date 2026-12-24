@@ -71,7 +71,7 @@ jobs:
           PY
           node --check _site/src/storage/browser-repository.js
           node --experimental-default-type=module patches/test-backup-export.mjs
-          grep -q 'mood-playstation-test-pwa-v4' _site/sw.js
+          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v4`;' _site/sw.js
 
       - name: Upload unpacked source for inspection
         uses: actions/upload-artifact@v4
