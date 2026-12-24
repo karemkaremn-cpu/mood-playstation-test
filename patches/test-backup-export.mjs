@@ -169,4 +169,33 @@ check('negative payment amount is rejected', () => { const x = state(); x.sessio
 check('negative deferred collection amount is rejected', () => { const x = state(); x.sessions[0].collectionState = { deferredQueue: [{ amount: -5, remaining: 1, appearedAt: 1, dueAt: 2, immediateRemaining: 1 }] }; assert.equal(validateBusinessState(x).reason, 'invalid-deferred-queue'); });
 check('valid state remains accepted', () => { assert.equal(validateBusinessState(state()).ok, true); });
 
+check('malformed daily closure date and totals are rejected', () => {
+  const x = state();
+  x.dailyClosures = [{ workDate: '2026-02-30', closedAt: 1798156800000, summary: { invoices: 1, net: 5 } }];
+  assert.equal(validateBusinessState(x).reason, 'invalid-daily-closures');
+});
+check('valid daily closure snapshot remains accepted', () => {
+  const x = state();
+  x.dailyClosures = [{ workDate: '2026-12-24', closedAt: 1798156800000, summary: { invoices: 1, sessionsRev: 100, net: 80 } }];
+  assert.equal(validateBusinessState(x).ok, true);
+});
+check('malformed expense record is rejected rather than filtered', () => {
+  const x = state(); x.expenses = [{ title: 'rent', amount: -5, time: 1798156800000 }];
+  assert.equal(validateBusinessState(x).reason, 'invalid-expenses');
+});
+check('malformed menu item is rejected rather than filtered', () => {
+  const x = state(); x.menu = [{ name: 'water', price: -5 }];
+  assert.equal(validateBusinessState(x).reason, 'invalid-menu');
+});
+check('invalid historical financial value is rejected', () => {
+  const x = state(); x.history[0].grand = -10;
+  assert.equal(validateBusinessState(x).reason, 'invalid-history-values');
+});
+await checkAsync('repository refuses malformed daily closure without overwriting the last valid bundle', async () => {
+  const before = storage.getItem(BROWSER_KEYS.state);
+  const bad = state(); bad.dailyClosures = [{ workDate: 'not-a-date', closedAt: 1, summary: { net: 10 } }];
+  await assert.rejects(() => repo.saveBundle({ state: bad, inventory: [], offers: [] }));
+  assert.equal(storage.getItem(BROWSER_KEYS.state), before);
+});
+
 console.log('\n' + passed + ' focused assertions passed.');
