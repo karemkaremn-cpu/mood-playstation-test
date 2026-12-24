@@ -148,8 +148,8 @@ try {
   state = await readState();
   assert.equal(state.workDate, protectedDate);
   assert.equal(state.dailyClosures.length, 1);
-  assert.equal(state.sessions.length, 1);
-  console.log('PASS close-day undo is blocked after activity starts on the next workday');
+  assert.equal(state.sessions.length, 0); // Undo reverses the latest action (session start), not the earlier day close.
+  console.log('PASS undo after next-day activity reverses only that latest action; the new workDate and prior closure remain intact');
 
   assert.deepEqual(errors, [], 'no uncaught runtime errors during operating-flow scenarios');
   console.log('PASS no uncaught browser runtime errors in operating-flow scenarios');
