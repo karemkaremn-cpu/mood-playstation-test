@@ -105,7 +105,8 @@ try {
       try { Object.defineProperty(window, 'indexedDB', { configurable: true, value: undefined }); } catch {}
     });
     try {
-      const before = await readState(page);
+      const before = (await readState(page)) || { sessions: [] };
+      assert.equal(await page.evaluate(() => typeof window.indexedDB), 'undefined', 'test must truly disable IndexedDB');
       await startSession(page);
       await page.waitForFunction(({ key, count }) => {
         try { return JSON.parse(localStorage.getItem(key)).sessions.length === count + 1; } catch { return false; }
