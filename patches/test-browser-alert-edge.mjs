@@ -10,6 +10,7 @@ const context = await browser.newContext({ serviceWorkers: 'block' });
 await context.addInitScript(() => {
   window.__vibrationCalls = [];
   window.__audioCreated = 0;
+  window.__audioStopped = 0;
   Object.defineProperty(navigator, 'vibrate', {
     configurable: true,
     value(pattern) { window.__vibrationCalls.push(pattern); return true; }
@@ -23,7 +24,7 @@ await context.addInitScript(() => {
     constructor() { this.gain = new FakeParam(); this.frequency = new FakeParam(); this.threshold = new FakeParam(); this.knee = new FakeParam(); this.ratio = new FakeParam(); this.attack = new FakeParam(); this.release = new FakeParam(); this.type = 'sine'; this.onended = null; }
     connect() {}
     start() { window.__audioCreated++; }
-    stop() {}
+    stop() { window.__audioStopped++; }
   }
   window.AudioContext = class {
     constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
@@ -132,6 +133,14 @@ try {
   assert.ok(enabled.audio > 0, 'enabled alert should start audio oscillators');
   assert.ok(enabled.vibration.some(value => Array.isArray(value) && value.join(',') === '250,120,250'));
   console.log('PASS enabled alert plays audio and issues the expected vibration pattern');
+
+  // Muting during an active alarm must stop the already-started audio and vibration.
+  await page.locator('#sound-btn').click();
+  await page.waitForFunction(() => window.__audioStopped > 0, null, { timeout: 1500 });
+  const stopped = await page.evaluate(() => ({ audioStopped: window.__audioStopped, vibration: window.__vibrationCalls }));
+  assert.ok(stopped.audioStopped > 0, 'muting an active alarm must stop its audio sources immediately');
+  assert.ok(stopped.vibration.includes(0), 'muting an active alarm must issue vibration cancellation');
+  console.log('PASS muting during an active alarm immediately stops audio and cancels vibration');
 
   assert.deepEqual(errors, [], 'alert edge tests should not create uncaught errors');
   console.log('PASS no uncaught errors in alert edge scenarios');
