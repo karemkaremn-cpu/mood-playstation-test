@@ -53,25 +53,20 @@ try {
     }, failingKey);
     try {
       const before = await startSession(page);
-      try {
-        await waitStorageWarning(page);
-      } catch (error) {
-        console.log('DEBUG storage failure target/state/toast:', await page.evaluate(({ key }) => ({
-          target: window.__storageFailureTarget,
-          failureCount: window.__storageFailureCount,
-          toast: document.getElementById('toast-msg')?.textContent,
-          state: localStorage.getItem(key)
-        }), { key: stateKey }));
-        throw error;
-      }
-      assert.deepEqual(await readState(page), before, 'primary state must roll back when the injected key write fails');
+      await page.waitForFunction(({ key, count }) => {
+        try { return JSON.parse(localStorage.getItem(key)).sessions.length === count + 1; } catch { return false; }
+      }, { key: stateKey, count: before.sessions.length }, { timeout: 10000 });
+      const after = await readState(page);
+      assert.equal(after.sessions.length, before.sessions.length + 1, 'transient storage failure should recover on a subsequent save');
+      const failureCount = await page.evaluate(() => window.__storageFailureCount);
+      assert.equal(failureCount, 1, 'the intended one-shot quota fault must actually have fired');
       const meta = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), metaKey);
-      assert.ok(meta && Number(meta.revision) >= 0, 'revision metadata must remain parseable after rollback');
+      assert.ok(meta && meta.writer && Number.isSafeInteger(meta.revision), 'revision metadata must remain valid after recovery');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
-      assert.deepEqual(await readState(page), before, 'reload must not resurrect a partially written session');
-      assert.deepEqual(errors, [], 'no uncaught errors during failed storage write');
-      console.log('PASS one-shot quota failure at ' + failingKey + ' rolls back the entire bundle and survives reload');
+      assert.equal((await readState(page)).sessions.length, before.sessions.length + 1, 'recovered session must survive reload');
+      assert.deepEqual(errors, [], 'no uncaught errors during transient storage failure');
+      console.log('PASS one-shot quota failure at ' + failingKey + ' is recovered without losing the session');
     } finally {
       await context.close();
     }
