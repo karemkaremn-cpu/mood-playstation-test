@@ -212,7 +212,7 @@ try {
     [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
   const tampered = structuredClone(envelope);
   tampered.payload.state.workDate = '2026-12-27';
-  page.locator('#mood-backup-file').setInputFiles({
+  await page.locator('#mood-backup-file').setInputFiles({
     name: 'tampered-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tampered))
   });
   await page.waitForFunction(() => document.getElementById('toast-msg')?.textContent.includes('فشل التحقق من سلامة النسخة'), null, { timeout: 10000 });
