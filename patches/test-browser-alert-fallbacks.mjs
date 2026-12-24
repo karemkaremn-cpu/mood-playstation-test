@@ -78,6 +78,24 @@ try {
     }
   }
 
+  // Audio and vibration APIs may exist but throw at runtime; the visual alarm must remain reliable.
+  {
+    const { context, page, errors } = await startExpiredContext(() => {
+      Object.defineProperty(navigator, 'vibrate', {
+        configurable: true,
+        value() { throw new Error('Synthetic vibration failure'); }
+      });
+      window.AudioContext = class { constructor() { throw new Error('Synthetic audio failure'); } };
+    }, false);
+    try {
+      await page.waitForSelector('#alarm-urgent-banner', { timeout: 5000 });
+      assert.deepEqual(errors, [], 'API exceptions must be caught without breaking the alarm banner');
+      console.log('PASS throwing audio/vibration APIs do not prevent the visual expiry alert or create uncaught errors');
+    } finally {
+      await context.close();
+    }
+  }
+
   // An expiry already acknowledged before browser shutdown should show a catch-up banner on foreground, without repeating sound.
   {
     const { context, page, errors } = await startExpiredContext(() => {
