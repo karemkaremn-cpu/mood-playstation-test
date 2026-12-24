@@ -118,7 +118,8 @@ try {
   assert.deepEqual(await idbMeta(), beforeIdbMeta);
   console.log('PASS close-day IndexedDB fence failure rolls back all business state and leaves metadata unchanged');
 
-  // Once persistence recovers, retrying the same close-day operation must work.
+  // Once persistence recovers, reopen the dialog and retry the same close-day operation.
+  await openCloseDay();
   await page.locator('#cd-confirm-go').click();
   await page.waitForFunction(key => {
     try { const s = JSON.parse(localStorage.getItem(key)); return s.dailyClosures.length === 1 && s.workDate !== s.dailyClosures[0].workDate; } catch { return false; }
