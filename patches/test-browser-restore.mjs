@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playstation-test/';
@@ -23,6 +24,11 @@ const payload = { state: restoredState, inventory: [], offers: [], revision: 3, 
 const unsigned = { format: 'mood-playstation-backup', version: 1, createdAt: '2026-12-25T12:00:00.000Z', payload };
 const envelope = { ...unsigned, sha256: createHash('sha256').update(JSON.stringify(unsigned)).digest('hex') };
 const backupFile = { name: 'mood-test-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(envelope)) };
+const alternateState = { ...restoredState, workDate: '2026-12-26', lastAutoDateKey: '2026-12-26', nextSessionNumber: 9 };
+const alternatePayload = { state: alternateState, inventory: [], offers: [], revision: 30, sessionSequence: 9 };
+const alternateUnsigned = { format: 'mood-playstation-backup', version: 1, createdAt: '2026-12-26T12:00:00.000Z', payload: alternatePayload };
+const alternateEnvelope = { ...alternateUnsigned, sha256: createHash('sha256').update(JSON.stringify(alternateUnsigned)).digest('hex') };
+const alternateFile = { name: 'mood-alternate-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(alternateEnvelope)) };
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -163,6 +169,68 @@ try {
   assert.equal(repairedMeta.writer, repairedIdb.writer);
   assert.equal(repairedMeta.revision, repairedIdb.revision);
   console.log('PASS Chromium restore repairs corrupt local revision metadata and re-aligns IndexedDB');
+
+  await openSettings(page);
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#mood-backup-export').click();
+  const download = await downloadPromise;
+  assert.match(download.suggestedFilename(), /^Mood-PlayStation-backup-.*\.json$/);
+  const exportedText = await readFile(await download.path(), 'utf8');
+  const exported = JSON.parse(exportedText);
+  const { sha256, ...exportedUnsigned } = exported;
+  assert.equal(sha256, createHash('sha256').update(JSON.stringify(exportedUnsigned)).digest('hex'));
+  assert.equal(exported.payload.state.workDate, '2026-12-25');
+  console.log('PASS Chromium export button downloads a complete checksum-valid current backup');
+
+  const storageKeys = [stateKey, inventoryKey, offersKey, metaKey, seqKey,
+    stateKey + '_recovery_backup', inventoryKey + '_recovery_backup', offersKey + '_recovery_backup'];
+  async function assertRestoreFailureRollsBack(targetKey) {
+    const before = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), storageKeys);
+    const beforeIdb = await readIndexedMeta(page);
+    await page.evaluate(key => {
+      window.__originalStorageSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) throw new DOMException('Simulated quota failure', 'QuotaExceededError');
+        return window.__originalStorageSetItem.call(this, name, value);
+      };
+    }, targetKey);
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#mood-backup-file').setInputFiles(alternateFile);
+    await page.waitForFunction(() => document.getElementById('toast-msg')?.textContent.includes('تعذر تثبيت الاستعادة'), null, { timeout: 10000 });
+    await page.evaluate(() => {
+      Storage.prototype.setItem = window.__originalStorageSetItem;
+      delete window.__originalStorageSetItem;
+    });
+    const after = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), storageKeys);
+    assert.deepEqual(after, before, 'localStorage must be fully rolled back when write fails at ' + targetKey);
+    assert.deepEqual(await readIndexedMeta(page), beforeIdb, 'IndexedDB fence must not advance when write fails at ' + targetKey);
+    console.log('PASS Chromium failed restore rolls back all keys when ' + targetKey + ' cannot be written');
+  }
+
+  for (const key of [stateKey, inventoryKey, offersKey, seqKey, metaKey]) {
+    await assertRestoreFailureRollsBack(key);
+  }
+
+  const beforeAbort = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), storageKeys);
+  const beforeAbortIdb = await readIndexedMeta(page);
+  await page.evaluate(() => {
+    window.__originalObjectStorePut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === 'persistence') throw new Error('Simulated IndexedDB commit failure');
+      return window.__originalObjectStorePut.call(this, value, key);
+    };
+  });
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#mood-backup-file').setInputFiles(alternateFile);
+  await page.waitForFunction(() => document.getElementById('toast-msg')?.textContent.includes('تعذر تثبيت الاستعادة'), null, { timeout: 10000 });
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = window.__originalObjectStorePut;
+    delete window.__originalObjectStorePut;
+  });
+  const afterAbort = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), storageKeys);
+  assert.deepEqual(afterAbort, beforeAbort, 'localStorage must roll back if IndexedDB transaction aborts');
+  assert.deepEqual(await readIndexedMeta(page), beforeAbortIdb, 'IndexedDB revision must remain unchanged after abort');
+  console.log('PASS Chromium IndexedDB transaction abort rolls back localStorage payload and recovery keys');
 
   assert.deepEqual(errors, [], 'browser runtime should have no uncaught page errors');
   console.log('PASS Chromium app runtime has no uncaught page errors');
