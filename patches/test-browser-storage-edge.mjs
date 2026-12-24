@@ -26,7 +26,7 @@ async function startSession(page) {
   await page.locator('#new-session-btn').click();
   await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
   await page.locator('#confirm-start-btn').click();
-  return before;
+  return before || { sessions: [] };
 }
 async function waitStorageWarning(page) {
   await page.waitForFunction(() => {
@@ -83,7 +83,7 @@ try {
       };
     });
     try {
-      const before = await readState(page);
+      const before = (await readState(page)) || { sessions: [] };
       await startSession(page);
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).sessions.length === 1, stateKey, { timeout: 10000 });
       const after = await readState(page);
