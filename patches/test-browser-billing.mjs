@@ -170,6 +170,50 @@ try {
   assert.equal(repriced.refunded, 0);
   console.log('PASS manual rate increase reprices the full elapsed period and preserves previous payment');
 
+  // Session 5: prepaid play + drinks, then refund unused prepaid balance.
+  let { session: s5, details: d5 } = await startSession();
+  await d5.locator('[data-act="open-drink"]').click();
+  await page.locator('#dm-qty-inc').click();
+  await page.locator('#dm-confirm-btn').click();
+  await waitForState('s.sessions[0]?.drinks?.length === 1 && s.sessions[0].drinks[0].qty === 2');
+  await d5.locator('[data-act="toggle-paid"]').click();
+  await page.locator('#pd-with').waitFor({ state: 'visible' });
+  await page.locator('#pd-with').click();
+  await waitForState('s.sessions[0]?.prepaid === true && s.sessions[0].prepaidDrinksAmount === 30');
+  d5 = await ageSession(s5.id, 15);
+  await finish(d5);
+  await waitForState('s.sessions.length === 0 && s.history.length === 5');
+  st = await state();
+  const prepaidWithDrinks = st.history.find(x => x.sessionNo === s5.sessionNo);
+  assert.equal(prepaidWithDrinks.grand, 55);
+  assert.equal(prepaidWithDrinks.cashReceived, 130);
+  assert.equal(prepaidWithDrinks.paid, 55);
+  assert.equal(prepaidWithDrinks.refunded, 75);
+  assert.equal(prepaidWithDrinks.remaining, 0);
+  console.log('PASS prepaid play + drinks correctly records the received amount and refunds unused prepaid balance');
+
+  // Session 6: prepaid play without selecting drinks as part of the initial payment.
+  let { session: s6, details: d6 } = await startSession();
+  await d6.locator('[data-act="open-drink"]').click();
+  await page.locator('#dm-qty-inc').click();
+  await page.locator('#dm-confirm-btn').click();
+  await waitForState('s.sessions[0]?.drinks?.length === 1 && s.sessions[0].drinks[0].qty === 2');
+  await d6.locator('[data-act="toggle-paid"]').click();
+  await page.locator('#pd-without').waitFor({ state: 'visible' });
+  await page.locator('#pd-without').click();
+  await waitForState('s.sessions[0]?.prepaid === true && s.sessions[0].prepaidDrinksAmount === 0');
+  d6 = await ageSession(s6.id, 15);
+  await finish(d6);
+  await waitForState('s.sessions.length === 0 && s.history.length === 6');
+  st = await state();
+  const prepaidPlayOnly = st.history.find(x => x.sessionNo === s6.sessionNo);
+  assert.equal(prepaidPlayOnly.grand, 55);
+  assert.equal(prepaidPlayOnly.cashReceived, 100);
+  assert.equal(prepaidPlayOnly.paid, 55);
+  assert.equal(prepaidPlayOnly.refunded, 45);
+  assert.equal(prepaidPlayOnly.remaining, 0);
+  console.log('PASS prepaid-play-only choice keeps drink cost separate and reconciles the final refund');
+
   // Search must find a finished invoice by its session serial.
   await page.locator('#history-search').fill(String(s2.sessionNo));
   await page.waitForTimeout(100);
@@ -185,7 +229,7 @@ try {
   await page.locator('#cd-export-btn').click();
   const download = await downloadPromise;
   const report = JSON.parse(await readFile(await download.path(), 'utf8'));
-  assert.equal(report.records.length, 4);
+  assert.equal(report.records.length, 6);
   assert.equal(report.summary.sessionsRev, st.history.reduce((sum, item) => sum + item.grand, 0));
   assert.equal(report.summary.grossReceived, st.history.reduce((sum, item) => sum + (item.cashReceived ?? item.paid), 0));
   assert.equal(report.summary.remaining, st.history.reduce((sum, item) => sum + item.remaining, 0));
