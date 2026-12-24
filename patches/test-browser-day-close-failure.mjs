@@ -87,6 +87,7 @@ try {
     };
   }, stateKey);
   await openCloseDay();
+  await page.locator('#toast-msg').evaluate(el => { el.textContent = ''; });
   await page.locator('#cd-confirm-go').click();
   await waitForFailureToast();
   await page.evaluate(() => {
