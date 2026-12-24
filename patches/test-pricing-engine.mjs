@@ -37,15 +37,15 @@ function referenceCost(minutes, rate) {
   let target = 0;
   for (let q = 0; q < 4; q++) {
     const local = minute - q * 15;
-    if (local >= 5) target = floor5((q + 0.5) * quarter);
-    if (local >= 8) target = ceil5((q + 0.5) * quarter);
-    if (local >= 9) target = floor5((q + 1) * quarter);
-    if (local >= 10) target = ceil5((q + 1) * quarter);
+    if (local >= 5) target = Math.max(target, floor5((q + 0.5) * quarter));
+    if (local >= 8) target = Math.max(target, ceil5((q + 0.5) * quarter));
+    if (local >= 9) target = Math.max(target, floor5((q + 1) * quarter));
+    if (local >= 10) target = Math.max(target, ceil5((q + 1) * quarter));
   }
   return fullHours * rate + Math.min(rate, target);
 }
 
-const rates = Array.from({ length: 20 }, (_, i) => 45 + i * 5);
+const rates = Array.from({ length: 40 }, (_, i) => 5 + i * 5);
 for (const rate of rates) {
   let previous = 0;
   for (let minute = 0; minute <= 600; minute++) {
@@ -65,7 +65,7 @@ for (const rate of rates) {
     check(engine.calculateTimeCost(duration, rate) === expected, `duration wrapper mismatch: rate ${rate}, duration ${duration}`);
   }
 }
-for (let rate = 30; rate <= 140; rate += 5) {
+for (let rate = 5; rate <= 200; rate += 5) {
   const expected = rate < 100 ? 5 : 10;
   check(engine.getCollectionCapForRate(rate) === expected, `collection cap mismatch for hourly rate ${rate}`);
 }
@@ -75,4 +75,16 @@ for (const rate of [-5, 0, 1, 1000]) {
 check(engine.calculateCumulativeHourlyTarget(-1, 100) === 0, 'negative duration must cost zero');
 check(engine.calculateCumulativeHourlyTarget(15, -5) === 0, 'negative rate must cost zero');
 
-console.log(`PASS ${assertions} exhaustive pricing and collection-cap assertions across rates 45–140, minutes 0–600, and durations 15–600`);
+
+for (const rate of [5, 10, 15]) {
+  const at8 = engine.calculateCumulativeHourlyTarget(8, rate);
+  const at9 = engine.calculateCumulativeHourlyTarget(9, rate);
+  const at10 = engine.calculateCumulativeHourlyTarget(10, rate);
+  check(at9 >= at8, `low-rate monotonicity at rate ${rate}: minute 9 must not fall below minute 8`);
+  check(at10 >= at9, `low-rate monotonicity at rate ${rate}: minute 10 must not fall below minute 9`);
+}
+for (const [minute, expected] of [[5,0],[6,0],[7,0],[8,5],[9,5],[10,10]]) {
+  check(engine.calculateCumulativeHourlyTarget(minute, 30) === expected, `30 EGP/hour minute ${minute}: expected ${expected}`);
+}
+
+console.log(`PASS ${assertions} exhaustive pricing and collection-cap assertions across rates 5–200, minutes 0–600, and durations 15–600`);
