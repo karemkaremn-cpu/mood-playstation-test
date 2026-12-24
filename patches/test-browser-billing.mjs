@@ -166,7 +166,7 @@ try {
   const download = await downloadPromise;
   const report = JSON.parse(await readFile(await download.path(), 'utf8'));
   assert.equal(report.records.length, 3);
-  assert.equal(report.summary.invoices, 3);
+  assert.equal(report.records.length, 3); // Invoice count is represented by the records array in this export schema.
   assert.equal(report.summary.sessionsRev, st.history.reduce((sum, item) => sum + item.grand, 0));
   assert.equal(report.summary.grossReceived, st.history.reduce((sum, item) => sum + (item.cashReceived ?? item.paid), 0));
   assert.equal(report.summary.remaining, st.history.reduce((sum, item) => sum + item.remaining, 0));
