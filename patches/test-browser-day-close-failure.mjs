@@ -35,9 +35,14 @@ async function idbMeta() {
   }, dbName);
 }
 async function openCloseDay() {
-  await page.locator('#close-day-btn').click();
-  await page.locator('#cd-archive-btn').click();
-  await page.locator('#cd-confirm-go').waitFor({ state: 'visible' });
+  const confirm = page.locator('#cd-confirm-go');
+  if (await confirm.isVisible().catch(() => false)) return;
+  const backdropOpen = await page.locator('#modal-backdrop-1')
+    .evaluate(el => el.classList.contains('show')).catch(() => false);
+  if (!backdropOpen) await page.locator('#close-day-btn').click();
+  const archive = page.locator('#cd-archive-btn');
+  if (await archive.isVisible().catch(() => false)) await archive.click();
+  await confirm.waitFor({ state: 'visible' });
 }
 async function waitForFailureToast() {
   await page.waitForFunction(() => {
