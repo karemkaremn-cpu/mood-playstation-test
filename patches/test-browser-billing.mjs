@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playstation-test/';
+const stateKey = 'mood_ps_pro_v5_test';
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+
+async function waitReady() {
+  await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+}
+async function state() {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
+}
+async function waitForState(predicate) {
+  await page.waitForFunction(({ key, test }) => {
+    try { return test(JSON.parse(localStorage.getItem(key))); } catch { return false; }
+  }, { key: stateKey, test: predicate }, { timeout: 10000 });
+}
+async function startSession() {
+  await page.locator('#new-session-btn').click();
+  await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
+  await page.locator('#confirm-start-btn').click();
+  await waitForState(s => s.sessions.length === 1);
+  const s = (await state()).sessions[0];
+  await page.locator(`[data-toggle-card="${s.id}"]`).click();
+  const details = page.locator(`[data-details-for="${s.id}"]`);
+  await details.waitFor({ state: 'visible' });
+  return { session: s, details };
+}
+async function addPayment(details, digits) {
+  await details.locator('[data-act="add-payment"]').click();
+  await page.locator('#np-ok-btn').waitFor({ state: 'visible' });
+  for (const digit of String(digits)) await page.locator(`[data-npk="${digit}"]`).click();
+  await page.locator('#np-ok-btn').click();
+}
+async function finish(details) {
+  await details.locator('[data-act="open-checkout"]').click();
+  await page.locator('#co-finish-btn').waitFor({ state: 'visible' });
+  await page.locator('#co-finish-btn').click();
+}
+
+try {
+  await page.clock.install({ time: new Date('2026-12-24T12:00:00.000Z') });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await waitReady();
+
+  // Session 1: verify partial collection and delete/undo of a recorded payment.
+  let { session: s1, details: d1 } = await startSession();
+  assert.equal(s1.device, 'PS5');
+  assert.equal(s1.segments[0].rate, 100);
+  await addPayment(d1, '10');
+  await waitForState(s => s.sessions[0]?.payments?.length === 1 && s.sessions[0].payments[0].amount === 10);
+  await d1.locator('[data-pay-del="0"]').click();
+  await waitForState(s => s.sessions[0]?.payments?.length === 0);
+  await page.locator('#undo-btn').click();
+  await waitForState(s => s.sessions[0]?.payments?.length === 1 && s.sessions[0].payments[0].amount === 10);
+  console.log('PASS recorded payment can be deleted and immediately restored by undo without duplication');
+
+  await page.clock.fastForward(15 * 60 * 1000);
+  await finish(d1);
+  await waitForState(s => s.sessions.length === 0 && s.history.length === 1);
+  let st = await state();
+  const partial = st.history[0];
+  assert.equal(partial.grand, 25, '100 EGP/hour for 15 minutes must total 25 EGP');
+  assert.equal(partial.cashReceived, 10);
+  assert.equal(partial.paid, 10);
+  assert.equal(partial.remaining, 15);
+  assert.equal(partial.refunded, 0);
+  console.log('PASS 15-minute billing at 100 EGP/hour and partial payment ledger reconcile to 25/10/15');
+
+  // Session 2: overpayment must become a refund, not extra revenue.
+  let { session: s2, details: d2 } = await startSession();
+  assert.equal(s2.sessionNo, s1.sessionNo + 1);
+  await addPayment(d2, '40');
+  await waitForState(s => s.sessions[0]?.payments?.[0]?.amount === 40);
+  await page.clock.fastForward(15 * 60 * 1000);
+  await finish(d2);
+  await waitForState(s => s.sessions.length === 0 && s.history.length === 2);
+  st = await state();
+  const over = st.history.find(x => x.sessionNo === s2.sessionNo);
+  assert.equal(over.grand, 25);
+  assert.equal(over.cashReceived, 40);
+  assert.equal(over.paid, 25);
+  assert.equal(over.remaining, 0);
+  assert.equal(over.refunded, 15);
+  console.log('PASS overpayment is separated into cash received, paid revenue, and refund');
+
+  // Session 3: drink quantity, cancellation, and final invoice totals.
+  let { session: s3, details: d3 } = await startSession();
+  await d3.locator('[data-act="open-drink"]').click();
+  await page.locator('#dm-qty-inc').click();
+  await page.locator('#dm-cancel-btn').click();
+  assert.equal((await state()).sessions[0].drinks.length, 0);
+  console.log('PASS cancelling an uncommitted drink selection does not alter the session');
+
+  await d3.locator('[data-act="open-drink"]').click();
+  await page.locator('#dm-qty-inc').click();
+  await page.locator('#dm-add-to-cart-btn').click();
+  await page.locator('#dm-confirm-btn').click();
+  await waitForState(s => s.sessions[0]?.drinks?.length === 1 && s.sessions[0].drinks[0].qty === 2);
+  await finish(d3);
+  await waitForState(s => s.sessions.length === 0 && s.history.length === 3);
+  st = await state();
+  const drinkInvoice = st.history.find(x => x.sessionNo === s3.sessionNo);
+  assert.equal(drinkInvoice.drinksTotal, 30);
+  assert.equal(drinkInvoice.grand, 30);
+  assert.equal(drinkInvoice.drinks[0].qty, 2);
+  assert.equal(drinkInvoice.drinks[0].price, 15);
+  assert.equal(drinkInvoice.remaining, 30);
+  console.log('PASS drink quantity × saved price is carried into the invoice and remaining balance');
+
+  // Search must find a finished invoice by its session serial.
+  await page.locator('#history-search').fill(String(s2.sessionNo));
+  await page.waitForTimeout(100);
+  const visibleHistory = await page.locator('#history-list').innerText();
+  assert.match(visibleHistory, new RegExp(String(s2.sessionNo)));
+  await page.locator('#history-search').fill('');
+  console.log('PASS history search finds an ended session by its serial number');
+
+  // Daily report export must match the same three immutable history rows.
+  await page.locator('#close-day-btn').click();
+  await page.locator('#cd-export-btn').waitFor({ state: 'visible' });
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#cd-export-btn').click();
+  const download = await downloadPromise;
+  const report = JSON.parse(await readFile(await download.path(), 'utf8'));
+  assert.equal(report.records.length, 3);
+  assert.equal(report.summary.invoices, 3);
+  assert.equal(report.summary.sessionsRev, st.history.reduce((sum, item) => sum + item.grand, 0));
+  assert.equal(report.summary.grossReceived, st.history.reduce((sum, item) => sum + (item.cashReceived ?? item.paid), 0));
+  assert.equal(report.summary.remaining, st.history.reduce((sum, item) => sum + item.remaining, 0));
+  console.log('PASS exported daily report totals reconcile against the underlying invoices');
+
+  assert.deepEqual(errors, [], 'billing and drink flows should not produce uncaught runtime errors');
+  console.log('PASS no uncaught browser runtime errors in billing scenarios');
+  console.log('All billing scenarios passed.');
+} finally {
+  await context.close();
+  await browser.close();
+}
