@@ -39,10 +39,13 @@ try {
   for (const failingKey of [stateKey, invKey, offersKey, metaKey]) {
     const { context, page, errors } = await launch((target) => {
       let failed = false;
+      window.__storageFailureTarget = target;
+      window.__storageFailureCount = 0;
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {
         if (!failed && key === target) {
           failed = true;
+          window.__storageFailureCount++;
           throw new DOMException('Simulated storage quota exceeded', 'QuotaExceededError');
         }
         return original.call(this, key, value);
@@ -50,7 +53,17 @@ try {
     }, failingKey);
     try {
       const before = await startSession(page);
-      await waitStorageWarning(page);
+      try {
+        await waitStorageWarning(page);
+      } catch (error) {
+        console.log('DEBUG storage failure target/state/toast:', await page.evaluate(({ key }) => ({
+          target: window.__storageFailureTarget,
+          failureCount: window.__storageFailureCount,
+          toast: document.getElementById('toast-msg')?.textContent,
+          state: localStorage.getItem(key)
+        }), { key: stateKey }));
+        throw error;
+      }
       assert.deepEqual(await readState(page), before, 'primary state must roll back when the injected key write fails');
       const meta = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), metaKey);
       assert.ok(meta && Number(meta.revision) >= 0, 'revision metadata must remain parseable after rollback');
