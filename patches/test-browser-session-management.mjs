@@ -90,7 +90,7 @@ try {
   await page.locator('[data-npk="0"]').click();
   await page.locator('#np-ok-btn').click();
   try {
-    await waitState(`s.sessions.find(x => x.id === "${first.id}")?.payments?.[0]?.amount === 10`);
+    await waitState(`s.sessions.find(x => String(x.id) === "${first.id}")?.payments?.[0]?.amount === 10`);
   } catch (error) {
     console.log('DEBUG first session after payment keypad:', JSON.stringify((await state()).sessions.find(x => x.id === first.id)));
     console.log('DEBUG numeric modal:', await page.locator('#modal-box-2').innerText().catch(() => 'not open'));
@@ -99,7 +99,7 @@ try {
   }
 
   await details.locator('[data-act="toggle-mode"]').dblclick();
-  await waitState(`s.sessions.find(x => x.id === "${first.id}")?.segments?.length === 2`);
+  await waitState(`s.sessions.find(x => String(x.id) === "${first.id}")?.segments?.length === 2`);
   let current = await state();
   let moved = current.sessions.find(x => x.id === first.id);
   assert.equal(moved.segments[0].mode, 'single');
@@ -113,7 +113,7 @@ try {
   await details.locator('[data-act="toggle-move"]').click();
   assert.equal(await details.locator('[data-move-to="anfield"]').count(), 0, 'occupied room must not be offered as a move target');
   await details.locator('[data-move-to="p1"]').click();
-  await waitState(`s.sessions.find(x => x.id === "${first.id}")?.unit === 'p1'`);
+  await waitState(`s.sessions.find(x => String(x.id) === "${first.id}")?.unit === 'p1'`);
   current = await state();
   moved = current.sessions.find(x => x.id === first.id);
   assert.equal(moved.device, 'PS4', 'partition must force PS4');
@@ -127,7 +127,7 @@ try {
   console.log('PASS moving a multi-mode session to P1 forces PS4, starts the correct new rate period, and preserves old periods');
 
   await page.locator('#undo-btn').click();
-  await waitState(`s.sessions.find(x => x.id === "${first.id}")?.unit === 'santiago'`);
+  await waitState(`s.sessions.find(x => String(x.id) === "${first.id}")?.unit === 'santiago'`);
   current = await state();
   moved = current.sessions.find(x => x.id === first.id);
   assert.equal(moved.segments.length, 2);
@@ -137,11 +137,11 @@ try {
   // Pause/resume must exclude the paused wall-clock gap from billable play time.
   details = await expand(second.id);
   await details.locator('[data-act="toggle-pause"]').click();
-  await waitState(`s.sessions.find(x => x.id === "${second.id}")?.paused === true`);
+  await waitState(`s.sessions.find(x => String(x.id) === "${second.id}")?.paused === true`);
   await updatePausedTimeline(second.id);
   details = await expand(second.id);
   await details.locator('[data-act="toggle-pause"]').click();
-  await waitState(`s.sessions.find(x => x.id === "${second.id}")?.paused === false && s.sessions.find(x => x.id === "${second.id}")?.segments?.length === 2`);
+  await waitState(`s.sessions.find(x => String(x.id) === "${second.id}")?.paused === false && s.sessions.find(x => String(x.id) === "${second.id}")?.segments?.length === 2`);
   current = await state();
   const resumed = current.sessions.find(x => x.id === second.id);
   assert.equal(resumed.paused, false);
@@ -156,7 +156,7 @@ try {
   const grand = Number(grandText.replace(/[^0-9٠-٩]/g, '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))));
   assert.equal(grand, 25, 'only 15 active minutes at 100 EGP/hour should be charged');
   await page.locator('#co-finish-btn').click();
-  await waitState(`s.sessions.some(x => x.id === "${second.id}") === false`);
+  await waitState(`s.sessions.some(x => String(x.id) === "${second.id}") === false`);
   current = await state();
   const invoice = current.history.find(x => x.sessionNo === second.sessionNo);
   assert.equal(invoice.totalMin, 15);
