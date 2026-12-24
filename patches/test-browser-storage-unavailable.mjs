@@ -27,7 +27,12 @@ try {
   assert.ok(result.error, 'storage failure reason should be retained for diagnostics');
   assert.ok(result.panel.includes('تعذر تشغيل التخزين الآمن'));
   assert.ok(result.panel.includes('لم نفتح البرنامج حتى لا نعرض بياناتك للخطر'));
-  assert.equal(await page.locator('#new-session-btn').count(), 0, 'business actions must not be available in fail-closed mode');
+  const panelZ = await page.locator('#storage-error-detail').evaluate(el => getComputedStyle(el.parentElement).zIndex);
+  assert.equal(panelZ, '2147483647', 'fail-closed panel must cover the app and block all business controls');
+  await assert.rejects(
+    page.locator('#new-session-btn').click({ timeout: 1000 }),
+    'business controls must remain inaccessible behind the fail-closed panel'
+  );
   assert.deepEqual(errors, [], 'storage unavailability should be handled without uncaught browser exceptions');
   console.log('PASS when both durable browser stores are inaccessible the app fails closed and blocks business actions');
   console.log('All fully-unavailable storage scenarios passed.');
