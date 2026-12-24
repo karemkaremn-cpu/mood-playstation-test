@@ -97,6 +97,7 @@ jobs:
           node --check /tmp/mood-main-check.mjs
           printf '{"type":"module"}' > _site/package.json
           node patches/test-backup-export.mjs
+          node patches/test-pricing-engine.mjs
           rm _site/package.json
           grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v4`;' _site/sw.js
 
