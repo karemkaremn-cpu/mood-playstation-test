@@ -4,6 +4,8 @@ import { chromium } from 'playwright';
 
 const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playstation-test/';
 const stateKey = 'mood_ps_pro_v5_test';
+const metaKey = 'mood_ps_storage_meta_v1_test';
+const dbName = 'mood_ps_persistence_v1_test';
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true });
 const page = await context.newPage();
@@ -38,6 +40,38 @@ async function addPayment(details, digits) {
   for (const digit of String(digits)) await page.locator(`[data-npk="${digit}"]`).click();
   await page.locator('#np-ok-btn').click();
 }
+async function ageSession(sessionId, minutes) {
+  await page.evaluate(async ({ stateKey, metaKey, dbName, sessionId, minutes }) => {
+    const state = JSON.parse(localStorage.getItem(stateKey));
+    const session = state.sessions.find(item => item.id === sessionId);
+    if (!session || !session.segments?.[0]) throw new Error('Cannot age missing active session');
+    session.segments[0].from = Date.now() - minutes * 60000;
+    localStorage.setItem(stateKey, JSON.stringify(state));
+    const current = JSON.parse(localStorage.getItem(metaKey));
+    const updated = { ...current, revision: Number(current.revision) + 1, updatedAt: Date.now() };
+    localStorage.setItem(metaKey, JSON.stringify(updated));
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open(dbName, 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('meta')) req.result.createObjectStore('meta'); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('meta', 'readwrite');
+      tx.objectStore('meta').put(updated, 'persistence');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB metadata update aborted'));
+    });
+    db.close();
+  }, { stateKey, metaKey, dbName, sessionId, minutes });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitReady();
+  await page.locator(`[data-toggle-card="${sessionId}"]`).click();
+  const details = page.locator(`[data-details-for="${sessionId}"]`);
+  await details.waitFor({ state: 'visible' });
+  return details;
+}
 async function finish(details) {
   await details.locator('[data-act="open-checkout"]').click();
   await page.locator('#co-finish-btn').waitFor({ state: 'visible' });
@@ -45,7 +79,6 @@ async function finish(details) {
 }
 
 try {
-  await page.clock.install({ time: new Date('2026-12-24T12:00:00.000Z') });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
   await waitReady();
 
@@ -64,7 +97,7 @@ try {
   await d1.waitFor({ state: 'visible' });
   console.log('PASS recorded payment can be deleted and immediately restored by undo without duplication');
 
-  await page.clock.fastForward(15 * 60 * 1000);
+  d1 = await ageSession(s1.id, 15);
   await finish(d1);
   await waitForState('s.sessions.length === 0 && s.history.length === 1');
   let st = await state();
@@ -81,7 +114,7 @@ try {
   assert.equal(s2.sessionNo, s1.sessionNo + 1);
   await addPayment(d2, '40');
   await waitForState('s.sessions[0]?.payments?.[0]?.amount === 40');
-  await page.clock.fastForward(15 * 60 * 1000);
+  d2 = await ageSession(s2.id, 15);
   await finish(d2);
   await waitForState('s.sessions.length === 0 && s.history.length === 2');
   st = await state();
