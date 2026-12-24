@@ -105,7 +105,6 @@ try {
       return window.__originalPut.call(this, value, key);
     };
   });
-  await openCloseDay();
   await page.locator('#cd-confirm-go').click();
   await waitForFailureToast();
   await page.evaluate(() => {
