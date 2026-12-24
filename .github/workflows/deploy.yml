@@ -53,11 +53,11 @@ jobs:
           line_start = source.rfind("\n", 0, pos) + 1
           indent = source[line_start:pos]
           prefix = (
+              indent + "const previousBundle = await repository.loadBundle();\n" +
+              indent + "const previousRevision = Number(previousBundle?.revision) || 0;\n" +
               indent + "const expectedState = JSON.stringify(appState);\n" +
               indent + "const expectedInventory = JSON.stringify(inventoryItems);\n" +
-              indent + "const expectedOffers = JSON.stringify(activeOffers);\n" +
-              indent + "const previousBundle = await repository.loadBundle();\n" +
-              indent + "const previousRevision = Number(previousBundle?.revision) || 0;\n"
+              indent + "const expectedOffers = JSON.stringify(activeOffers);\n"
           )
           source = source[:line_start] + prefix + source[line_start:]
           bundle_needle = "const bundle = await repository.loadBundle();"
