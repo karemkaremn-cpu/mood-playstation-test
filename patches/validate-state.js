@@ -16,6 +16,27 @@ export function validateBusinessState(value) {
       (value.lastAutoDateKey != null && !validDateKey(value.lastAutoDateKey))) return { ok: false, reason: 'invalid-work-date' };
   if (!validOptionalPositiveInteger(value.nextSessionNumber)) return { ok: false, reason: 'invalid-session-sequence' };
   if (!value.history.every(obj) || !value.customers.every(obj)) return { ok: false, reason: 'invalid-record-list' };
+  if (value.dailyClosures != null && (!Array.isArray(value.dailyClosures) || !value.dailyClosures.every(entry =>
+    obj(entry) && validDateKey(entry.workDate) && finiteNonNegative(entry.closedAt) &&
+    obj(entry.summary) && Object.values(entry.summary).length > 0 &&
+    Object.values(entry.summary).every(Number.isFinite.bind(Number))))) return { ok: false, reason: 'invalid-daily-closures' };
+  if (value.expenses != null && (!Array.isArray(value.expenses) || !value.expenses.every(entry =>
+    obj(entry) && typeof entry.title === 'string' && entry.title.trim().length > 0 &&
+    finiteNonNegative(entry.amount) && (entry.time == null || finiteNonNegative(entry.time)) &&
+    (entry.workDate == null || validDateKey(entry.workDate))))) return { ok: false, reason: 'invalid-expenses' };
+  if (value.menu != null && (!Array.isArray(value.menu) || !value.menu.every(item =>
+    obj(item) && typeof item.name === 'string' && item.name.trim().length > 0 && finiteNonNegative(item.price)))) {
+    return { ok: false, reason: 'invalid-menu' };
+  }
+  if (!value.customers.every(customer => typeof customer.name === 'string' &&
+    (customer.points == null || finiteNonNegative(customer.points)) &&
+    (customer.phone == null || typeof customer.phone === 'string'))) return { ok: false, reason: 'invalid-customers' };
+  for (const entry of value.history) {
+    for (const key of ['startedAt','endedAt','totalMin','playTotal','overtimeCost','overtimeMs','drinksTotal','grand','paid','remaining','cashReceived','refunded']) {
+      if (entry[key] != null && !finiteNonNegative(entry[key])) return { ok: false, reason: 'invalid-history-values' };
+    }
+    if (entry.workDate != null && !validDateKey(entry.workDate)) return { ok: false, reason: 'invalid-history-date' };
+  }
   for (const record of [...value.sessions, ...value.history]) {
     if (record.sessionNo != null && !validOptionalPositiveInteger(record.sessionNo)) return { ok: false, reason: 'invalid-session-number' };
   }
