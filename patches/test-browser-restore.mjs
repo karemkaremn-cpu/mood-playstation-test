@@ -182,6 +182,45 @@ try {
   assert.equal(exported.payload.state.workDate, '2026-12-25');
   console.log('PASS Chromium export button downloads a complete checksum-valid current backup');
 
+  const exportedFile = {
+    name: download.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: Buffer.from(exportedText)
+  };
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#mood-backup-file').setInputFiles(exportedFile);
+  await page.waitForFunction(revision => {
+    try {
+      const meta = JSON.parse(localStorage.getItem('mood_ps_storage_meta_v1_test'));
+      return meta?.revision > revision;
+    } catch { return false; }
+  }, exported.payload.revision, { timeout: 10000 });
+  await page.waitForTimeout(450);
+  const roundTrip = await page.evaluate(() => ({
+    state: JSON.parse(localStorage.getItem('mood_ps_pro_v5_test')),
+    meta: JSON.parse(localStorage.getItem('mood_ps_storage_meta_v1_test'))
+  }));
+  assert.equal(roundTrip.state.workDate, exported.payload.state.workDate);
+  assert.equal(roundTrip.state.sessions.length, exported.payload.state.sessions.length);
+  const roundTripIdb = await readIndexedMeta(page);
+  assert.equal(roundTrip.meta.writer, roundTripIdb.writer);
+  assert.equal(roundTrip.meta.revision, roundTripIdb.revision);
+  console.log('PASS Chromium exports a real JSON file and imports that same file successfully');
+
+  await openSettings(page);
+  const beforeTamper = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
+    [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
+  const tampered = structuredClone(envelope);
+  tampered.payload.state.workDate = '2026-12-27';
+  page.locator('#mood-backup-file').setInputFiles({
+    name: 'tampered-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tampered))
+  });
+  await page.waitForFunction(() => document.getElementById('toast-msg')?.textContent.includes('فشل التحقق من سلامة النسخة'), null, { timeout: 10000 });
+  const afterTamper = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
+    [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
+  assert.deepEqual(afterTamper, beforeTamper);
+  console.log('PASS Chromium rejects a tampered backup before changing any stored data');
+
   const storageKeys = [stateKey, inventoryKey, offersKey, metaKey, seqKey,
     stateKey + '_recovery_backup', inventoryKey + '_recovery_backup', offersKey + '_recovery_backup'];
   async function assertRestoreFailureRollsBack(targetKey) {
