@@ -33,6 +33,7 @@ try{
  await page.waitForFunction(()=>document.getElementById('toast-msg')?.textContent.includes('تعذر حفظ حذف الجلسة'));
  let after=await state();assert.equal(after.history.length,2);assert.equal(after.dailyClosures[0].summary.sessionsRev,230);
  await page.evaluate(()=>{Storage.prototype.setItem=window.__origSet;delete window.__origSet});
+ await page.locator('[data-delete-history="101"]').click();
  await page.locator('[data-confirm-delete-history="101"]').click();
  await page.waitForFunction(k=>{try{return JSON.parse(localStorage.getItem(k)).history.length===1}catch{return false}},key,{timeout:10000});
  after=await state();assert.equal(after.history[0].id,102);assert.equal(after.dailyClosures.length,1);assert.equal(after.dailyClosures[0].id,'closure-history-test');assert.equal(after.dailyClosures[0].summary.sessionsRev,80);assert.equal(after.dailyClosures[0].summary.invoices,1);
