@@ -113,6 +113,7 @@ jobs:
           done
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-restore.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-operations.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-offline.mjs
 
       - name: Upload unpacked source for inspection
         uses: actions/upload-artifact@v4
