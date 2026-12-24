@@ -48,7 +48,7 @@ async function readIndexedMeta(p) {
       request.onerror = () => reject(request.error);
       tx.oncomplete = () => db.close();
     });
-  }, name);
+  }, dbName);
 }
 async function seed(p, { corruptState = false, corruptMeta = false } = {}) {
   await p.evaluate(async ({ oldState, stateKey, inventoryKey, offersKey, metaKey, seqKey, dbName, corruptState, corruptMeta }) => {
