@@ -39,6 +39,7 @@ jobs:
           python3 patches/restore-safety-patch.py
           python3 patches/alert-safety-patch.py
           python3 patches/alert-priority-patch.py
+          python3 patches/payment-keypad-idempotency-patch.py
           python3 - <<'PY'
           from pathlib import Path
           for name in ("_site/sw.js", "_site/public/sw.js"):
