@@ -46,27 +46,39 @@ jobs:
                   path.write_text(source.replace("${CACHE_PREFIX}v3", "${CACHE_PREFIX}v4"))
           path = Path("_site/index.html")
           source = path.read_text()
-          old = """                if (!await saveStateNow()) throw new Error('تعذر تأكيد حفظ آخر التعديلات؛ لم يتم إنشاء النسخة.');
-                const bundle = await repository.loadBundle();
-                if (!bundle) throw new Error('لا توجد بيانات محفوظة لإنشاء نسخة احتياطية.');"""
-          new = """                const expectedState = JSON.stringify(appState);
-                const expectedInventory = JSON.stringify(inventoryItems);
-                const expectedOffers = JSON.stringify(activeOffers);
-                const previousBundle = await repository.loadBundle();
-                const previousRevision = Number(previousBundle?.revision) || 0;
-                if (!await saveStateNow()) throw new Error('تعذر تأكيد حفظ آخر التعديلات؛ لم يتم إنشاء النسخة.');
-                const bundle = await repository.loadBundle();
-                if (!bundle) throw new Error('لا توجد بيانات محفوظة لإنشاء نسخة احتياطية.');
-                if (JSON.stringify(bundle.state) !== expectedState ||
-                    JSON.stringify(bundle.inventory) !== expectedInventory ||
-                    JSON.stringify(bundle.offers) !== expectedOffers) {
-                  throw new Error('تم إيقاف إنشاء النسخة لأن البيانات المقروءة من التخزين لا تطابق أحدث بيانات البرنامج. لم يتم إنشاء نسخة قديمة.');
-                }
-                if (!(Number(bundle.revision) > previousRevision)) {
-                  throw new Error('لم يتقدم رقم إصدار التخزين بعد الحفظ؛ أوقفنا إنشاء النسخة لحماية بياناتك.');
-                }"""
-          if source.count(old) != 1:
-              raise SystemExit("Expected backup export block not found exactly once; refusing patch")
+          needle = "if (!await saveStateNow())"
+          if source.count(needle) != 1:
+              raise SystemExit("Expected one saveStateNow export call; refusing patch")
+          pos = source.index(needle)
+          line_start = source.rfind("\\n", 0, pos) + 1
+          indent = source[line_start:pos]
+          prefix = (
+              indent + "const expectedState = JSON.stringify(appState);\\n" +
+              indent + "const expectedInventory = JSON.stringify(inventoryItems);\\n" +
+              indent + "const expectedOffers = JSON.stringify(activeOffers);\\n" +
+              indent + "const previousBundle = await repository.loadBundle();\\n" +
+              indent + "const previousRevision = Number(previousBundle?.revision) || 0;\\n"
+          )
+          source = source[:line_start] + prefix + source[line_start:]
+          bundle_needle = "const bundle = await repository.loadBundle();"
+          if source.count(bundle_needle) != 1:
+              raise SystemExit("Expected one export bundle read; refusing patch")
+          pos = source.index(bundle_needle)
+          guard_pos = source.index("if (!bundle)", pos)
+          line_end = source.find("\\n", guard_pos)
+          if line_end < 0:
+              raise SystemExit("Could not locate export null guard")
+          guard = (
+              indent + "if (JSON.stringify(bundle.state) !== expectedState ||\\n" +
+              indent + "    JSON.stringify(bundle.inventory) !== expectedInventory ||\\n" +
+              indent + "    JSON.stringify(bundle.offers) !== expectedOffers) {\\n" +
+              indent + "  throw new Error('تم إيقاف إنشاء النسخة لأن البيانات المقروءة من التخزين لا تطابق أحدث بيانات البرنامج. لم يتم إنشاء نسخة قديمة.');\\n" +
+              indent + "}\\n" +
+              indent + "if (!(Number(bundle.revision) > previousRevision)) {\\n" +
+              indent + "  throw new Error('لم يتقدم رقم إصدار التخزين بعد الحفظ؛ أوقفنا إنشاء النسخة لحماية بياناتك.');\\n" +
+              indent + "}\\n"
+          )
+          source = source[:line_end + 1] + guard + source[line_end + 1:]
           path.write_text(source.replace(old, new))
           PY
           node --check _site/src/storage/browser-repository.js
