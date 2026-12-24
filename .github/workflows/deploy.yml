@@ -79,6 +79,7 @@ jobs:
               indent + "}\n"
           )
           source = source[:line_end + 1] + guard + source[line_end + 1:]
+          path.write_text(source)
           PY
           node --check _site/src/storage/browser-repository.js
           printf '{"type":"module"}' > _site/package.json
