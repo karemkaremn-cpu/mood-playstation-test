@@ -150,6 +150,26 @@ try {
   assert.equal(drinkInvoice.remaining, 30);
   console.log('PASS drink quantity × saved price is carried into the invoice and remaining balance');
 
+  // Session 4: a manual hourly-rate edit must reprice elapsed time and preserve prior payments.
+  let { session: s4, details: d4 } = await startSession();
+  await addPayment(d4, '10');
+  await waitForState('s.sessions[0]?.payments?.[0]?.amount === 10');
+  await d4.locator('[data-act="rate-inc"]').click();
+  await waitForState('s.sessions[0]?.segments?.every(seg => seg.rate === 105) && s.sessions[0].payments?.[0]?.amount === 10');
+  st = await state();
+  assert.equal(st.sessions[0].segments[0].rate, 105);
+  assert.equal(st.sessions[0].payments[0].amount, 10);
+  d4 = await ageSession(s4.id, 15);
+  await finish(d4);
+  await waitForState('s.sessions.length === 0 && s.history.length === 4');
+  st = await state();
+  const repriced = st.history.find(x => x.sessionNo === s4.sessionNo);
+  assert.equal(repriced.grand, 30, '105 EGP/hour for 15 minutes rounds up to 30 EGP');
+  assert.equal(repriced.cashReceived, 10);
+  assert.equal(repriced.remaining, 20);
+  assert.equal(repriced.refunded, 0);
+  console.log('PASS manual rate increase reprices the full elapsed period and preserves previous payment');
+
   // Search must find a finished invoice by its session serial.
   await page.locator('#history-search').fill(String(s2.sessionNo));
   await page.waitForTimeout(100);
@@ -165,7 +185,7 @@ try {
   await page.locator('#cd-export-btn').click();
   const download = await downloadPromise;
   const report = JSON.parse(await readFile(await download.path(), 'utf8'));
-  assert.equal(report.records.length, 3);
+  assert.equal(report.records.length, 4);
   assert.equal(report.records.length, 3); // Invoice count is represented by the records array in this export schema.
   assert.equal(report.summary.sessionsRev, st.history.reduce((sum, item) => sum + item.grand, 0));
   assert.equal(report.summary.grossReceived, st.history.reduce((sum, item) => sum + (item.cashReceived ?? item.paid), 0));
