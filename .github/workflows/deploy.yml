@@ -37,6 +37,14 @@ jobs:
           cp patches/browser-repository.js _site/src/storage/browser-repository.js
           node --check _site/src/storage/browser-repository.js
 
+      - name: Upload unpacked source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: mood-playstation-test-source-inspection
+          path: _site/src/
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
