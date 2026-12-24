@@ -39,13 +39,16 @@ try {
     };
   }, stateKey);
 
-  await startOne();
+  const savedBeforeFailure = JSON.parse(await page.evaluate(key => localStorage.getItem(key), stateKey));
+  await page.locator('#sound-btn').click();
   await page.waitForFunction(() => {
     const toast = document.getElementById('toast-msg')?.textContent || '';
     return toast.includes('التخزين الدائم غير متاح') || toast.includes('تعذر حفظ البيانات');
   }, null, { timeout: 10000 });
-  assert.equal(JSON.parse(await page.evaluate(key => localStorage.getItem(key), stateKey)).sessions.length, 1);
-  assert.equal(await page.locator('.session-card').count(), 2, 'the unsaved second session remains visible only in the live page');
+  const storedAfterFailure = JSON.parse(await page.evaluate(key => localStorage.getItem(key), stateKey));
+  assert.equal(storedAfterFailure.sessions.length, 1);
+  assert.equal(storedAfterFailure.sound, savedBeforeFailure.sound, 'failed setting change must not reach primary storage');
+  assert.notEqual(await page.locator('#sound-btn').textContent(), savedBeforeFailure.sound ? '🔔' : '🔕', 'the in-memory setting change remains pending for the export guard');
 
   await page.locator('#settings-btn').click();
   await page.locator('#mood-backup-export').waitFor({ state: 'visible' });
@@ -64,7 +67,9 @@ try {
   const download = await downloadPromise;
   assert.ok(download.suggestedFilename().endsWith('.json'));
   assert.equal(downloads, 1);
-  assert.equal(JSON.parse(await page.evaluate(key => localStorage.getItem(key), stateKey)).sessions.length, 2);
+  const savedAfterRecovery = JSON.parse(await page.evaluate(key => localStorage.getItem(key), stateKey));
+  assert.equal(savedAfterRecovery.sessions.length, 1);
+  assert.equal(savedAfterRecovery.sound, !savedBeforeFailure.sound);
   assert.deepEqual(errors, []);
   console.log('PASS after storage recovery export saves the latest state and creates a fresh JSON backup');
   console.log('All backup-under-storage-failure scenarios passed.');
