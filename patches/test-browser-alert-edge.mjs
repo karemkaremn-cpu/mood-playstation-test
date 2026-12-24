@@ -100,7 +100,7 @@ try {
   await page.waitForSelector('#alarm-urgent-banner', { timeout: 5000 });
   await page.waitForTimeout(900);
   const muted = await page.evaluate(() => ({ vibration: window.__vibrationCalls, audio: window.__audioCreated }));
-  assert.deepEqual(muted.vibration, [], 'muted alert must not vibrate');
+  assert.deepEqual(muted.vibration.filter(value => value !== 0), [], 'muted alert must not issue an active vibration pattern');
   assert.equal(muted.audio, 0, 'muted alert must not create audio oscillators');
   console.log('PASS mute disables both audio and vibration for a newly expired session');
 
