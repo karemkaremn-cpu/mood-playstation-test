@@ -118,6 +118,7 @@ jobs:
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-operations.mjs
           TEST_BASE_URL=http://localhost:4173/mood-playstation-test/ node patches/test-browser-offline.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-billing.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-collection-edge.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-session-management.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-day-close-failure.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-day-close-persistent.mjs
