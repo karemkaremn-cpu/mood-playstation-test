@@ -41,7 +41,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mood-playstation-test-source-inspection
-          path: _site/src/
+          path: _site/
           if-no-files-found: error
           retention-days: 1
 
