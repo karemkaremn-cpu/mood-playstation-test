@@ -41,6 +41,7 @@ jobs:
           python3 patches/alert-priority-patch.py
           python3 patches/payment-keypad-idempotency-patch.py
           python3 patches/close-day-refresh-patch.py
+          python3 patches/reopen-closed-day-warning-patch.py
           python3 - <<'PY'
           from pathlib import Path
           for name in ("_site/sw.js", "_site/public/sw.js"):
@@ -126,6 +127,7 @@ jobs:
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-day-close-failure.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-day-close-persistent.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-close-day-refresh.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-reopen-closed-day.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-profile-restart.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-edge.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-priority.mjs
