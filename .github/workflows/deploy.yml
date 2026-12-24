@@ -50,14 +50,14 @@ jobs:
           if source.count(needle) != 1:
               raise SystemExit("Expected one saveStateNow export call; refusing patch")
           pos = source.index(needle)
-          line_start = source.rfind("\\n", 0, pos) + 1
+          line_start = source.rfind("\n", 0, pos) + 1
           indent = source[line_start:pos]
           prefix = (
-              indent + "const expectedState = JSON.stringify(appState);\\n" +
-              indent + "const expectedInventory = JSON.stringify(inventoryItems);\\n" +
-              indent + "const expectedOffers = JSON.stringify(activeOffers);\\n" +
-              indent + "const previousBundle = await repository.loadBundle();\\n" +
-              indent + "const previousRevision = Number(previousBundle?.revision) || 0;\\n"
+              indent + "const expectedState = JSON.stringify(appState);\n" +
+              indent + "const expectedInventory = JSON.stringify(inventoryItems);\n" +
+              indent + "const expectedOffers = JSON.stringify(activeOffers);\n" +
+              indent + "const previousBundle = await repository.loadBundle();\n" +
+              indent + "const previousRevision = Number(previousBundle?.revision) || 0;\n"
           )
           source = source[:line_start] + prefix + source[line_start:]
           bundle_needle = "const bundle = await repository.loadBundle();"
@@ -65,21 +65,20 @@ jobs:
               raise SystemExit("Expected one export bundle read; refusing patch")
           pos = source.index(bundle_needle)
           guard_pos = source.index("if (!bundle)", pos)
-          line_end = source.find("\\n", guard_pos)
+          line_end = source.find("\n", guard_pos)
           if line_end < 0:
               raise SystemExit("Could not locate export null guard")
           guard = (
-              indent + "if (JSON.stringify(bundle.state) !== expectedState ||\\n" +
-              indent + "    JSON.stringify(bundle.inventory) !== expectedInventory ||\\n" +
-              indent + "    JSON.stringify(bundle.offers) !== expectedOffers) {\\n" +
-              indent + "  throw new Error('تم إيقاف إنشاء النسخة لأن البيانات المقروءة من التخزين لا تطابق أحدث بيانات البرنامج. لم يتم إنشاء نسخة قديمة.');\\n" +
-              indent + "}\\n" +
-              indent + "if (!(Number(bundle.revision) > previousRevision)) {\\n" +
-              indent + "  throw new Error('لم يتقدم رقم إصدار التخزين بعد الحفظ؛ أوقفنا إنشاء النسخة لحماية بياناتك.');\\n" +
-              indent + "}\\n"
+              indent + "if (JSON.stringify(bundle.state) !== expectedState ||\n" +
+              indent + "    JSON.stringify(bundle.inventory) !== expectedInventory ||\n" +
+              indent + "    JSON.stringify(bundle.offers) !== expectedOffers) {\n" +
+              indent + "  throw new Error('تم إيقاف إنشاء النسخة لأن البيانات المقروءة من التخزين لا تطابق أحدث بيانات البرنامج. لم يتم إنشاء نسخة قديمة.');\n" +
+              indent + "}\n" +
+              indent + "if (!(Number(bundle.revision) > previousRevision)) {\n" +
+              indent + "  throw new Error('لم يتقدم رقم إصدار التخزين بعد الحفظ؛ أوقفنا إنشاء النسخة لحماية بياناتك.');\n" +
+              indent + "}\n"
           )
           source = source[:line_end + 1] + guard + source[line_end + 1:]
-          path.write_text(source.replace(old, new))
           PY
           node --check _site/src/storage/browser-repository.js
           node --experimental-default-type=module patches/test-backup-export.mjs
