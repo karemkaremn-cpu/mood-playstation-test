@@ -104,6 +104,20 @@ try {
   assert.equal(muted.audio, 0, 'muted alert must not create audio oscillators');
   console.log('PASS mute disables both audio and vibration for a newly expired session');
 
+  // Re-enable alerts and prove that both supported in-page channels fire.
+  await page.locator('#sound-btn').click();
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).sound === true, stateKey);
+  const second = await startSession();
+  await expireSession(second.id);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitReady();
+  await page.waitForSelector('#alarm-urgent-banner', { timeout: 5000 });
+  await page.waitForFunction(() => window.__vibrationCalls.some(value => Array.isArray(value) && value.join(',') === '250,120,250'), null, { timeout: 3000 });
+  const enabled = await page.evaluate(() => ({ vibration: window.__vibrationCalls, audio: window.__audioCreated }));
+  assert.ok(enabled.audio > 0, 'enabled alert should start audio oscillators');
+  assert.ok(enabled.vibration.some(value => Array.isArray(value) && value.join(',') === '250,120,250'));
+  console.log('PASS enabled alert plays audio and issues the expected vibration pattern');
+
   assert.deepEqual(errors, [], 'alert edge tests should not create uncaught errors');
   console.log('PASS no uncaught errors in alert edge scenarios');
   console.log('All alert edge scenarios passed.');
