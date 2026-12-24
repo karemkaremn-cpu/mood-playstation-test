@@ -40,7 +40,7 @@ new_handler = """          if ($('wd-apply-btn')) {
                   renderSessions();
                   renderHistory();
                   showToast('تعذر حفظ تاريخ يوم العمل؛ لم يتم تغيير التاريخ.');
-                  return;
+                  return false;
                 }
                 expandedSessionId = null;
                 expandedHistoryId = null;
@@ -49,6 +49,7 @@ new_handler = """          if ($('wd-apply-btn')) {
                 renderSessions();
                 renderHistory();
                 showToast('تم تغيير تاريخ يوم العمل إلى ' + formatWorkDateArabic(chosen));
+                return true;
               };
               if (existingClosure && chosen !== currentKey) {
                 const warning = $('wd-closed-day-warning');
@@ -67,7 +68,8 @@ new_handler = """          if ($('wd-apply-btn')) {
                   if (button.disabled) return;
                   button.disabled = true;
                   button.textContent = 'جارٍ الحفظ...';
-                  await applyChosenDate();
+                  const applied = await applyChosenDate();
+                  if (!applied) { button.disabled = false; button.textContent = 'تأكيد فتح اليوم'; }
                 });
                 return;
               }
