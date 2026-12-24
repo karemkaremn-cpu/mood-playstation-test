@@ -1,19 +1,19 @@
 from pathlib import Path
 p = Path('_site/index.html')
 s = p.read_text()
-old_time = """                  ${!isSale ? \`<span class="hc-time">${formatClock(h.startedAt)} - ${formatClock(h.endedAt)} (${formatDuration(h.totalMin)})</span>\` : ''}
+old_time = """                  ${!isSale ? `<span class="hc-time">${formatClock(h.startedAt)} - ${formatClock(h.endedAt)} (${formatDuration(h.totalMin)})</span>` : ''}
 """
-new_time = """                  ${!isSale ? \`<span class="info-pill hc-date" title="تاريخ الجلسة">${escapeHtml(formatWorkDateArabic(h.workDate || getLocalDateKey(h.endedAt || h.time || Date.now())))}</span>\` : ''}
-                  ${!isSale ? \`<span class="hc-time">${formatClock(h.startedAt)} - ${formatClock(h.endedAt)} (${formatDuration(h.totalMin)})</span>\` : ''}
+new_time = """                  ${!isSale ? `<span class="info-pill hc-date" title="تاريخ الجلسة">${escapeHtml(formatWorkDateArabic(h.workDate || getLocalDateKey(h.endedAt || h.time || Date.now())))}</span>` : ''}
+                  ${!isSale ? `<span class="hc-time">${formatClock(h.startedAt)} - ${formatClock(h.endedAt)} (${formatDuration(h.totalMin)})</span>` : ''}
 """
 if s.count(old_time) != 1: raise SystemExit('Expected one history time display')
 s = s.replace(old_time, new_time)
 old_end = """                    </div>
-                  </div>\` : ''}
-              </article>\`;
+                  </div>` : ''}
+              </article>`;
 """
 new_end = """                    </div>
-                    ${!isSale ? \`
+                    ${!isSale ? `
                       <div class="row-2-cols" style="margin-top:10px">
                         <button type="button" class="action-btn rose sm" data-delete-history="${escapeHtml(h.id)}">حذف سجل الجلسة</button>
                       </div>
@@ -23,9 +23,9 @@ new_end = """                    </div>
                           <button type="button" class="action-btn rose sm" data-confirm-delete-history="${escapeHtml(h.id)}">تأكيد الحذف</button>
                           <button type="button" class="action-btn sky sm" data-cancel-delete-history="${escapeHtml(h.id)}">إلغاء</button>
                         </div>
-                      </div>\` : ''}
-                  </div>\` : ''}
-              </article>\`;
+                      </div>` : ''}
+                  </div>` : ''}
+              </article>`;
 """
 if s.count(old_end) != 1: raise SystemExit('Expected one history details ending')
 s = s.replace(old_end, new_end)
