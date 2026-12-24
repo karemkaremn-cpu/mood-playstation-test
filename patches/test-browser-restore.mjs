@@ -146,6 +146,18 @@ try {
   await secondTab.waitForTimeout(300);
   const afterStaleAttempt = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
   assert.equal(afterStaleAttempt.sessions.length, 1);
+
+  const beforeStaleRestore = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
+    [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
+  await openSettings(secondTab);
+  secondTab.once('dialog', dialog => dialog.accept());
+  await secondTab.locator('#mood-backup-file').setInputFiles(alternateFile);
+  await secondTab.waitForFunction(() => document.getElementById('toast-msg')?.textContent.includes('هذه النافذة أصبحت قديمة'), null, { timeout: 10000 });
+  const afterStaleRestore = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
+    [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
+  assert.deepEqual(afterStaleRestore, beforeStaleRestore);
+  console.log('PASS Chromium stale second tab is also prevented from restoring over the newer tab');
+
   await secondTab.reload({ waitUntil: 'domcontentloaded' });
   await waitReady(secondTab);
   const refreshedSecondTab = await secondTab.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
@@ -208,6 +220,16 @@ try {
   console.log('PASS Chromium exports a real JSON file and imports that same file successfully');
 
   await openSettings(page);
+  const beforeCancel = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
+    [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
+  page.once('dialog', dialog => dialog.dismiss());
+  await page.locator('#mood-backup-file').setInputFiles(alternateFile);
+  await page.waitForFunction(() => document.getElementById('mood-backup-file')?.value === '', null, { timeout: 10000 });
+  const afterCancel = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
+    [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
+  assert.deepEqual(afterCancel, beforeCancel);
+  console.log('PASS Chromium cancelling the restore confirmation leaves all stored data unchanged');
+
   const beforeTamper = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
     [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
   const tampered = structuredClone(envelope);
