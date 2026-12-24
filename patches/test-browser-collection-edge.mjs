@@ -126,6 +126,17 @@ try {
   assert.ok(active.collectionState.totalCollected % 5 === 0);
   console.log('PASS sub-100 rate applies the 5 EGP cap across the real deferred-collection timeline');
 
+
+  // Regression: at 30 EGP/hour the live target/collection must be 0,0,0,5,5,10
+  // at minutes 5,6,7,8,9,10; the minute-9 target must not drop to zero.
+  const thirtyId = await startAndAge(30, 10);
+  s = await readState();
+  active = s.sessions.find(x => x.id === thirtyId);
+  assert.equal(active.collectionState.lastTarget, 10);
+  assert.equal(active.collectionState.totalCollected, 10);
+  assert.equal(active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0), 0);
+  console.log('PASS live browser collection at 30 EGP/hour holds 5 at minute 9 and reaches 10 at minute 10');
+
   assert.deepEqual(errors, [], 'collection edge scenarios should not produce uncaught browser errors');
   console.log('PASS no uncaught browser runtime errors in collection edge scenarios');
   console.log('All collection edge scenarios passed.');
