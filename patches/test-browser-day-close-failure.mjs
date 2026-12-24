@@ -127,9 +127,12 @@ try {
   await openCloseDay();
   await page.locator('#cd-confirm-go').click();
   try {
-    await page.waitForFunction(key => {
-      try { const s = JSON.parse(localStorage.getItem(key)); return s.dailyClosures.length === 1 && s.workDate !== s.dailyClosures[0].workDate; } catch { return false; }
-    }, stateKey, { timeout: 10000 });
+    await page.waitForFunction(({ key, priorCount, priorDate }) => {
+      try {
+        const s = JSON.parse(localStorage.getItem(key));
+        return s.dailyClosures.length === priorCount + 1 && s.workDate !== priorDate;
+      } catch { return false; }
+    }, { key: stateKey, priorCount: beforeIdbFailure.dailyClosures.length, priorDate: beforeIdbFailure.workDate }, { timeout: 10000 });
   } catch (error) {
     console.log('DEBUG close-day retry state:', JSON.stringify(await state()));
     console.log('DEBUG close-day retry toast:', await page.locator('#toast-msg').innerText().catch(() => ''));
