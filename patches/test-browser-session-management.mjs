@@ -89,7 +89,14 @@ try {
   await page.locator('[data-npk="1"]').click();
   await page.locator('[data-npk="0"]').click();
   await page.locator('#np-ok-btn').click();
-  await waitState(`s.sessions.find(x => x.id === "${first.id}")?.payments?.[0]?.amount === 10`);
+  try {
+    await waitState(`s.sessions.find(x => x.id === "${first.id}")?.payments?.[0]?.amount === 10`);
+  } catch (error) {
+    console.log('DEBUG first session after payment keypad:', JSON.stringify((await state()).sessions.find(x => x.id === first.id)));
+    console.log('DEBUG numeric modal:', await page.locator('#modal-box-2').innerText().catch(() => 'not open'));
+    console.log('DEBUG toast:', await page.locator('#toast-msg').innerText().catch(() => ''));
+    throw error;
+  }
 
   await details.locator('[data-act="toggle-mode"]').dblclick();
   await waitState(`s.sessions.find(x => x.id === "${first.id}")?.segments?.length === 2`);
