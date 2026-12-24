@@ -268,7 +268,8 @@ try {
     console.log('PASS Chromium failed restore rolls back all keys when ' + targetKey + ' cannot be written');
   }
 
-  for (const key of [stateKey, inventoryKey, offersKey, seqKey, metaKey]) {
+  for (const key of [stateKey, inventoryKey, offersKey, seqKey, metaKey,
+    stateKey + '_recovery_backup', inventoryKey + '_recovery_backup', offersKey + '_recovery_backup']) {
     await assertRestoreFailureRollsBack(key);
   }
 
