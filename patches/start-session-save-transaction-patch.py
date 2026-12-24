@@ -81,10 +81,14 @@ new_warning = """            if (!backupsUpdated) {
 if s.count(old_warning) != 1:
     raise SystemExit("Expected one recovery backup warning")
 s = s.replace(old_warning, new_warning)
-old_save = "          const saved = await saveStateNow();"
+old_save = """          const saved = await saveStateNow();
+          if (!saved) {
+            appState = rollbackState;"""
 new_save = """          const backupWarningCountBeforeSave = recoveryBackupWarningCount;
           const saved = await saveStateNow();
-          const recoveryBackupWarningOccurred = recoveryBackupWarningCount > backupWarningCountBeforeSave;"""
+          const recoveryBackupWarningOccurred = recoveryBackupWarningCount > backupWarningCountBeforeSave;
+          if (!saved) {
+            appState = rollbackState;"""
 if s.count(old_save) != 1:
     raise SystemExit("Expected one awaited start-session save")
 s = s.replace(old_save, new_save)
