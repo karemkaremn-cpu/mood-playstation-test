@@ -40,7 +40,8 @@ try {
     }, null, { timeout: 5000 });
 
     const visibleCards = await page.locator('.session-card').count();
-    assert.ok(visibleCards >= 1, 'the attempted session should remain visible in the current page');
+    assert.equal(visibleCards, 0, 'a session must not appear active when durable save failed');
+    assert.equal(await page.locator('#confirm-start-btn').count(), 1, 'the unsaved draft must remain available for retry');
     const rawBeforeRelease = await page.evaluate(key => localStorage.getItem(key), stateKey);
     if (rawBeforeRelease) {
       const parsed = JSON.parse(rawBeforeRelease);
@@ -49,7 +50,7 @@ try {
     console.log('PASS persistent quota failure at ' + failingKey + ' is surfaced and does not leave a partial saved session');
 
     await page.evaluate(() => { window.__releaseStorageFailure = true; });
-    await page.locator('#sound-btn').click();
+    await page.locator('#confirm-start-btn').click();
     await page.waitForFunction(key => {
       try { return JSON.parse(localStorage.getItem(key)).sessions.length === 1; } catch { return false; }
     }, stateKey, { timeout: 10000 });
