@@ -294,6 +294,21 @@ try {
   assert.deepEqual(await readIndexedMeta(page), beforeAbortIdb, 'IndexedDB revision must remain unchanged after abort');
   console.log('PASS Chromium IndexedDB transaction abort rolls back localStorage payload and recovery keys');
 
+  // Restoring on a profile where optional inventory/offers keys have never been created
+  // must not be rejected merely because there is no previous snapshot to preserve.
+  await page.evaluate(keys => keys.forEach(key => localStorage.removeItem(key)), [
+    inventoryKey, offersKey, inventoryKey + '_recovery_backup', offersKey + '_recovery_backup'
+  ]);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#mood-backup-file').setInputFiles(backupFile);
+  await page.waitForFunction(key => {
+    try { return JSON.parse(localStorage.getItem(key))?.workDate === '2026-12-25'; } catch { return false; }
+  }, stateKey, { timeout: 10000 });
+  await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+  assert.deepEqual(JSON.parse(await page.evaluate(key => localStorage.getItem(key), inventoryKey)), []);
+  assert.deepEqual(JSON.parse(await page.evaluate(key => localStorage.getItem(key), offersKey)), []);
+  console.log('PASS restore succeeds when optional inventory/offers storage keys and their recovery snapshots are absent');
+
   assert.deepEqual(errors, [], 'browser runtime should have no uncaught page errors');
   console.log('PASS Chromium app runtime has no uncaught page errors');
   console.log('All browser restore scenarios passed.');
