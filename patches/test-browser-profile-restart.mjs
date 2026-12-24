@@ -23,7 +23,7 @@ async function readState(page) {
   return page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
 }
 async function startSession(page) {
-  const before = await readState(page);
+  const before = (await readState(page)) || { sessions: [] };
   await page.locator('#new-session-btn').click();
   await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
   await page.locator('#confirm-start-btn').click();
