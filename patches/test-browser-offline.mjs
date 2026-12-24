@@ -19,8 +19,12 @@ async function readState() {
 try {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
   await waitReady();
+  await page.waitForLoadState('load');
   await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
+    await Promise.race([
+      navigator.serviceWorker.ready.then(() => true),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Service worker did not become ready within 12 seconds')), 12000))
+    ]);
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitReady();
