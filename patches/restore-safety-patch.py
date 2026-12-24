@@ -77,9 +77,9 @@ restore_helper = r'''          async function waitForPendingSavesToFinish() {
                 const previous = {};
                 try {
                   keys.forEach(key => { previous[key] = window.localStorage.getItem(key); });
-                  if ((previous[STORAGE_KEY] != null && !preserveRecoveryBackup(STORAGE_KEY, previous[STORAGE_KEY])) ||
-                      (previous[INV_KEY] != null && !preserveRecoveryBackup(INV_KEY, previous[INV_KEY])) ||
-                      (previous[OFFERS_KEY] != null && !preserveRecoveryBackup(OFFERS_KEY, previous[OFFERS_KEY]))) {
+                  if ((previous[STORAGE_KEY] != null && isRecoverablePayload(STORAGE_KEY, previous[STORAGE_KEY]) && !preserveRecoveryBackup(STORAGE_KEY, previous[STORAGE_KEY])) ||
+                      (previous[INV_KEY] != null && isRecoverablePayload(INV_KEY, previous[INV_KEY]) && !preserveRecoveryBackup(INV_KEY, previous[INV_KEY])) ||
+                      (previous[OFFERS_KEY] != null && isRecoverablePayload(OFFERS_KEY, previous[OFFERS_KEY]) && !preserveRecoveryBackup(OFFERS_KEY, previous[OFFERS_KEY]))) {
                     throw new Error('تعذر حفظ نسخة الاسترداد السابقة؛ أوقفنا الاستعادة دون استبدال البيانات الحالية.');
                   }
                   const localMeta = readLocalStorageMeta();
