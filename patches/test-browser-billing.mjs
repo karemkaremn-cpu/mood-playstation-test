@@ -16,16 +16,16 @@ async function waitReady() {
 async function state() {
   return page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
 }
-async function waitForState(predicate) {
-  await page.waitForFunction(({ key, test }) => {
-    try { return test(JSON.parse(localStorage.getItem(key))); } catch { return false; }
-  }, { key: stateKey, test: predicate }, { timeout: 10000 });
+async function waitForState(expression) {
+  await page.waitForFunction(({ key, expr }) => {
+    try { const value = JSON.parse(localStorage.getItem(key)); return Function('s', 'return (' + expr + ')')(value); } catch { return false; }
+  }, { key: stateKey, expr: expression }, { timeout: 10000 });
 }
 async function startSession() {
   await page.locator('#new-session-btn').click();
   await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
   await page.locator('#confirm-start-btn').click();
-  await waitForState(s => s.sessions.length === 1);
+  await waitForState('s.sessions.length === 1');
   const s = (await state()).sessions[0];
   await page.locator(`[data-toggle-card="${s.id}"]`).click();
   const details = page.locator(`[data-details-for="${s.id}"]`);
@@ -54,16 +54,19 @@ try {
   assert.equal(s1.device, 'PS5');
   assert.equal(s1.segments[0].rate, 100);
   await addPayment(d1, '10');
-  await waitForState(s => s.sessions[0]?.payments?.length === 1 && s.sessions[0].payments[0].amount === 10);
+  await waitForState('s.sessions[0]?.payments?.length === 1 && s.sessions[0].payments[0].amount === 10');
   await d1.locator('[data-pay-del="0"]').click();
-  await waitForState(s => s.sessions[0]?.payments?.length === 0);
+  await waitForState('s.sessions[0]?.payments?.length === 0');
   await page.locator('#undo-btn').click();
-  await waitForState(s => s.sessions[0]?.payments?.length === 1 && s.sessions[0].payments[0].amount === 10);
+  await waitForState('s.sessions[0]?.payments?.length === 1 && s.sessions[0].payments[0].amount === 10');
+  await page.locator(`[data-toggle-card="${s1.id}"]`).click();
+  d1 = page.locator(`[data-details-for="${s1.id}"]`);
+  await d1.waitFor({ state: 'visible' });
   console.log('PASS recorded payment can be deleted and immediately restored by undo without duplication');
 
   await page.clock.fastForward(15 * 60 * 1000);
   await finish(d1);
-  await waitForState(s => s.sessions.length === 0 && s.history.length === 1);
+  await waitForState('s.sessions.length === 0 && s.history.length === 1');
   let st = await state();
   const partial = st.history[0];
   assert.equal(partial.grand, 25, '100 EGP/hour for 15 minutes must total 25 EGP');
@@ -77,10 +80,10 @@ try {
   let { session: s2, details: d2 } = await startSession();
   assert.equal(s2.sessionNo, s1.sessionNo + 1);
   await addPayment(d2, '40');
-  await waitForState(s => s.sessions[0]?.payments?.[0]?.amount === 40);
+  await waitForState('s.sessions[0]?.payments?.[0]?.amount === 40');
   await page.clock.fastForward(15 * 60 * 1000);
   await finish(d2);
-  await waitForState(s => s.sessions.length === 0 && s.history.length === 2);
+  await waitForState('s.sessions.length === 0 && s.history.length === 2');
   st = await state();
   const over = st.history.find(x => x.sessionNo === s2.sessionNo);
   assert.equal(over.grand, 25);
@@ -102,9 +105,9 @@ try {
   await page.locator('#dm-qty-inc').click();
   await page.locator('#dm-add-to-cart-btn').click();
   await page.locator('#dm-confirm-btn').click();
-  await waitForState(s => s.sessions[0]?.drinks?.length === 1 && s.sessions[0].drinks[0].qty === 2);
+  await waitForState('s.sessions[0]?.drinks?.length === 1 && s.sessions[0].drinks[0].qty === 2');
   await finish(d3);
-  await waitForState(s => s.sessions.length === 0 && s.history.length === 3);
+  await waitForState('s.sessions.length === 0 && s.history.length === 3');
   st = await state();
   const drinkInvoice = st.history.find(x => x.sessionNo === s3.sessionNo);
   assert.equal(drinkInvoice.drinksTotal, 30);
