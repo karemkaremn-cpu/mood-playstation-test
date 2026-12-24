@@ -23,13 +23,17 @@ async function waitState(expr) {
   }, { key: stateKey, expr }, { timeout: 10000 });
 }
 async function startSession() {
+  const before = await state();
+  const existingIds = before.sessions.map(item => item.id);
+  const expectedCount = before.sessions.length + 1;
   await page.locator('#new-session-btn').click();
   await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
   await page.locator('#confirm-start-btn').click();
-  await waitState('s.sessions.length > 0');
+  await waitState(`s.sessions.length === ${expectedCount}`);
   const sessions = (await state()).sessions;
-  const s = sessions[sessions.length - 1];
-  return s;
+  const created = sessions.find(item => !existingIds.includes(item.id));
+  if (!created) throw new Error('Newly created session was not found in persisted state');
+  return created;
 }
 async function expand(id) {
   await page.locator(`[data-toggle-card="${id}"]`).click();
