@@ -146,6 +146,10 @@ try {
   await secondTab.waitForTimeout(300);
   const afterStaleAttempt = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
   assert.equal(afterStaleAttempt.sessions.length, 1);
+  // A stale tab must retain its uncommitted draft after its save is fenced; close
+  // that draft explicitly before opening settings for the subsequent stale-restore check.
+  const staleDraftCancel = secondTab.locator('#cancel-draft-btn');
+  if (await staleDraftCancel.isVisible().catch(() => false)) await staleDraftCancel.click();
 
   const beforeStaleRestore = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
     [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
