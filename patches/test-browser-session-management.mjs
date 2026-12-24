@@ -150,7 +150,8 @@ try {
   assert.ok(resumed.segments[1].from >= resumed.segments[0].to);
   console.log('PASS pause/resume excludes the simulated 15-minute paused gap and starts a fresh active segment');
 
-  details = await expand(second.id);
+  details = page.locator(`[data-details-for="${second.id}"]`);
+  await details.waitFor({ state: 'visible' });
   await details.locator('[data-act="open-checkout"]').click();
   await page.locator('#co-finish-btn').waitFor({ state: 'visible' });
   const grandText = await page.locator('#modal-box-1 .checkout-grand-box b').innerText();
