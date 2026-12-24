@@ -44,6 +44,7 @@ jobs:
           python3 patches/reopen-closed-day-warning-patch.py
           python3 patches/start-session-save-transaction-patch.py
           python3 patches/history-date-safe-delete-patch.py
+          python3 patches/protect-invalid-aux-data-patch.py
           python3 - <<'PY'
           from pathlib import Path
           for name in ("_site/sw.js", "_site/public/sw.js"):
@@ -132,6 +133,7 @@ jobs:
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-reopen-closed-day.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-start-session-save-failure.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-history-date-delete.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-preserve-malformed-data.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-profile-restart.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-edge.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-priority.mjs
