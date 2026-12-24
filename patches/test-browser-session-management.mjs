@@ -109,7 +109,8 @@ try {
   assert.equal(moved.payments[0].amount, 10);
   console.log('PASS switching single/multi creates a new billing period and retains earlier rate + payments');
 
-  details = await expand(first.id);
+  details = page.locator(`[data-details-for="${first.id}"]`);
+  await details.waitFor({ state: 'visible' });
   await details.locator('[data-act="toggle-move"]').click();
   assert.equal(await details.locator('[data-move-to="anfield"]').count(), 0, 'occupied room must not be offered as a move target');
   await details.locator('[data-move-to="p1"]').click();
