@@ -36,7 +36,13 @@ async function idbMeta() {
 }
 async function openCloseDay() {
   const confirm = page.locator('#cd-confirm-go');
-  if (await confirm.isVisible().catch(() => false)) return;
+  if (await confirm.isVisible().catch(() => false)) {
+    await page.waitForFunction(() => {
+      const button = document.getElementById('cd-confirm-go');
+      return button && !button.disabled;
+    }, null, { timeout: 10000 });
+    return;
+  }
   const backdropOpen = await page.locator('#modal-backdrop-1')
     .evaluate(el => el.classList.contains('show')).catch(() => false);
   if (!backdropOpen) await page.locator('#close-day-btn').click();
@@ -111,8 +117,13 @@ try {
       return window.__originalPut.call(this, value, key);
     };
   });
+  await page.locator('#toast-msg').evaluate(el => { el.textContent = ''; });
   await page.locator('#cd-confirm-go').click();
   await waitForFailureToast();
+  await page.waitForFunction(() => {
+    const button = document.getElementById('cd-confirm-go');
+    return button && !button.disabled;
+  }, null, { timeout: 10000 });
   await page.evaluate(() => {
     IDBObjectStore.prototype.put = window.__originalPut;
     delete window.__originalPut;
