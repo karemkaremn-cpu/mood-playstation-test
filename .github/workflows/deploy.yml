@@ -37,6 +37,7 @@ jobs:
           cp patches/browser-repository.js _site/src/storage/browser-repository.js
           cp patches/validate-state.js _site/src/storage/validate-state.js
           python3 patches/restore-safety-patch.py
+          python3 patches/alert-safety-patch.py
           python3 - <<'PY'
           from pathlib import Path
           for name in ("_site/sw.js", "_site/public/sw.js"):
