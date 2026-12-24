@@ -70,7 +70,7 @@ try {
   console.log('PASS persistent quota failure during close-day leaves the stored business state and daily snapshot unchanged');
 
   await page.evaluate(() => { window.__allowStorageWrites = true; });
-  await openCloseDay();
+  if (!(await page.locator('#cd-confirm-go').isVisible())) await openCloseDay();
   await page.locator('#cd-confirm-go').click();
   await page.waitForFunction(({ key, oldDate }) => {
     try { const s = JSON.parse(localStorage.getItem(key)); return s.dailyClosures.length === 1 && s.workDate !== oldDate; } catch { return false; }
