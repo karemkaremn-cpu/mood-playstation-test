@@ -35,6 +35,8 @@ jobs:
           test -f _site/sw.js
           test -f patches/browser-repository.js
           cp patches/browser-repository.js _site/src/storage/browser-repository.js
+          cp patches/validate-state.js _site/src/storage/validate-state.js
+          python3 patches/restore-safety-patch.py
           python3 - <<'PY'
           from pathlib import Path
           for name in ("_site/sw.js", "_site/public/sw.js"):
@@ -82,6 +84,17 @@ jobs:
           path.write_text(source)
           PY
           node --check _site/src/storage/browser-repository.js
+          node --check _site/src/storage/validate-state.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path('_site/index.html').read_text()
+          match = re.search(r'<script type="module">(.*?)</script>', source, re.S)
+          if not match:
+              raise SystemExit('Main module script not found')
+          Path('/tmp/mood-main-check.mjs').write_text(match.group(1))
+          PY
+          node --check /tmp/mood-main-check.mjs
           printf '{"type":"module"}' > _site/package.json
           node patches/test-backup-export.mjs
           rm _site/package.json
