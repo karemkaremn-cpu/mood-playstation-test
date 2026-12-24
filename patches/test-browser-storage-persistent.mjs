@@ -38,6 +38,7 @@ try {
       const text = document.getElementById('toast-msg')?.textContent || '';
       return text.includes('التخزين الدائم غير متاح') || text.includes('تعذر حفظ البيانات');
     }, null, { timeout: 5000 });
+    await page.waitForFunction(() => (document.getElementById('toast-msg')?.textContent || '').includes('لم يتم بدء الجلسة'), null, { timeout: 10000 });
 
     const visibleCards = await page.locator('.session-card').count();
     assert.equal(visibleCards, 0, 'a session must not appear active when durable save failed');
@@ -50,6 +51,7 @@ try {
     console.log('PASS persistent quota failure at ' + failingKey + ' is surfaced and does not leave a partial saved session');
 
     await page.evaluate(() => { window.__releaseStorageFailure = true; });
+    await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
     await page.locator('#confirm-start-btn').click();
     await page.waitForFunction(key => {
       try { return JSON.parse(localStorage.getItem(key)).sessions.length === 1; } catch { return false; }
