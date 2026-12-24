@@ -81,7 +81,9 @@ jobs:
           source = source[:line_end + 1] + guard + source[line_end + 1:]
           PY
           node --check _site/src/storage/browser-repository.js
-          node --experimental-default-type=module patches/test-backup-export.mjs
+          printf '{"type":"module"}' > _site/package.json
+          node patches/test-backup-export.mjs
+          rm _site/package.json
           grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v4`;' _site/sw.js
 
       - name: Upload unpacked source for inspection
