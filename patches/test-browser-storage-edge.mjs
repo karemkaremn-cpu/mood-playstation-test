@@ -88,6 +88,7 @@ try {
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).sessions.length === 1, stateKey, { timeout: 10000 });
       const after = await readState(page);
       assert.equal(after.sessions.length, before.sessions.length + 1);
+      await page.waitForFunction(() => (document.getElementById('toast-msg')?.textContent || '').includes('تعذر تحديث إحدى النسخ الاحتياطية'), null, { timeout: 10000 });
       const toast = await page.locator('#toast-msg').innerText();
       assert.ok(toast.includes('تعذر تحديث إحدى النسخ الاحتياطية'), 'user must be warned that primary save succeeded but recovery backup did not');
       await page.reload({ waitUntil: 'domcontentloaded' });
