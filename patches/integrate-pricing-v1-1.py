@@ -46,7 +46,7 @@ marker = "      /* Billing Engine — cumulative target pricing"
 source = source.replace(marker, wrapped_engine + marker, 1)
 
 pattern = re.compile(
-    r"function calculateCumulativeHourlyTarget\\(minutes, hourlyRate\\) \\{.*?\\n      \\}",
+    r"function calculateCumulativeHourlyTarget\(minutes, hourlyRate\) \{.*?\n      \}",
     re.S,
 )
 matches = list(pattern.finditer(source))
