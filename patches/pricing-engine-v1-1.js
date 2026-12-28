@@ -247,8 +247,8 @@ function compareScores(a, b) {
 }
 
 function solvePrice(hourlyPrice) {
-  if (!Number.isSafeInteger(hourlyPrice) || hourlyPrice <= 0 || hourlyPrice % 5 !== 0) {
-    return { status: "invalid", reason: "Enter a positive hourly price in multiples of 5 EGP." };
+  if (!Number.isSafeInteger(hourlyPrice) || hourlyPrice < 20 || hourlyPrice > 325 || hourlyPrice % 5 !== 0) {
+    return { status: "invalid", reason: "Enter an hourly price from 20 to 325 EGP in multiples of 5." };
   }
 
   const targets = quarterTargets(hourlyPrice);
@@ -402,6 +402,38 @@ function validateSolution(result) {
   return [true, minutePrices];
 }
 
+const scheduleCache = new Map();
+
+function getMinuteTableForRate(hourlyRate) {
+  if (!scheduleCache.has(hourlyRate)) {
+    const solved = solvePrice(hourlyRate);
+    if (solved.status !== "optimal_exhaustive") {
+      throw new RangeError("V1.1 pricing schedule unavailable for " + hourlyRate + " EGP: " + solved.reason);
+    }
+    scheduleCache.set(hourlyRate, buildMinuteTable(solved));
+  }
+  return scheduleCache.get(hourlyRate);
+}
+
+/* Compatibility API matching the existing app's central pricing function. */
+function calculateCumulativeHourlyTarget(minutes, hourlyRate) {
+  const mins = Math.max(0, Math.floor(Number(minutes) || 0));
+  const rate = Number(hourlyRate);
+  if (!Number.isSafeInteger(rate) || rate < 20 || rate > 325 || rate % 5 !== 0) {
+    throw new RangeError("V1.1 supports hourly prices from 20 to 325 EGP in multiples of 5.");
+  }
+  if (mins <= 0) return 0;
+  const fullHours = Math.floor(mins / 60);
+  const minuteInHour = mins % 60;
+  if (minuteInHour === 0) return fullHours * rate;
+  const table = getMinuteTableForRate(rate);
+  return fullHours * rate + table[minuteInHour - 1][2];
+}
+
+function calculateTimeCost(minutes, hourlyRate, options) {
+  return calculateCumulativeHourlyTarget(minutes, hourlyRate);
+}
+
 const MoodPricingEngineV11 = Object.freeze({
   version: "1.1",
   supportedHourlyPriceMin: 20,
@@ -411,6 +443,8 @@ const MoodPricingEngineV11 = Object.freeze({
   quarterTargets,
   solvePrice,
   buildMinuteTable,
+  calculateCumulativeHourlyTarget,
+  calculateTimeCost,
   validateSolution
 });
 
