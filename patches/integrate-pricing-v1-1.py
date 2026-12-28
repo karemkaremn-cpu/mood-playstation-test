@@ -45,6 +45,21 @@ wrapped_engine = (
 marker = "      /* Billing Engine — cumulative target pricing"
 source = source.replace(marker, wrapped_engine + marker, 1)
 
+legacy_comment_pattern = re.compile(
+    r"/\\* Billing Engine — cumulative target pricing.*?\\*/",
+    re.S,
+)
+if len(list(legacy_comment_pattern.finditer(source))) != 1:
+    raise SystemExit("Expected exactly one legacy billing comment; refusing to leave stale pricing documentation.")
+v11_comment = """/* Billing Engine — cumulative target pricing (approved V1.1 arrival-window engine)
+         - The independent V1.1 solver computes the full hourly increase schedule from the approved rules.
+         - Quarter targets, arrival windows, grace intervals, increment sizes and all eight ranking criteria
+           are enforced inside MoodPricingEngineV11; no old fixed-station schedule is used.
+         - Every existing caller continues through calculateCumulativeHourlyTarget/calculateTimeCost.
+         - Collection caps, deferred-payment handling, invoices and payment ledgers remain separate. */
+"""
+source = legacy_comment_pattern.sub(lambda _: v11_comment, source, count=1)
+
 pattern = re.compile(
     r"function calculateCumulativeHourlyTarget\(minutes, hourlyRate\) \{.*?\n      \}",
     re.S,
