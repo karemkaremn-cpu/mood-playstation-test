@@ -25,7 +25,7 @@ jobs:
         run: |
           node - <<'NODE'
           const engine = require('./patches/pricing-engine-v1-1.js');
-          const required = ['quarterTargets', 'solvePrice', 'buildMinuteTable', 'validateSolution'];
+          const required = ['quarterTargets', 'solvePrice', 'buildMinuteTable', 'validateSolution', 'calculateCumulativeHourlyTarget', 'calculateTimeCost'];
           for (const key of required) {
             if (typeof engine[key] !== 'function') throw new Error('Missing API: ' + key);
           }
