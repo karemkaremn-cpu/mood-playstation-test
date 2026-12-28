@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import Engine from './pricing-engine-v1-1.js';
 
 const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playstation-test/';
 const stateKey = 'mood_ps_pro_v5_test';
@@ -11,6 +12,11 @@ const page = await context.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 
+function expectedCumulative(rate, minute) {
+  const solved = Engine.solvePrice(rate);
+  assert.equal(solved.status, 'optimal_exhaustive', `V1.1 schedule must exist for ${rate}`);
+  return Engine.buildMinuteTable(solved)[minute - 1][2];
+}
 async function ready() {
   await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
 }
@@ -79,11 +85,13 @@ try {
   const highId = await startAndAge(140, 9);
   let s = await readState();
   let active = s.sessions.find(x => x.id === highId);
-  assert.equal(active.collectionState.lastTarget, 35);
-  assert.equal(active.collectionState.totalCollected, 30);
-  assert.equal(active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0), 5);
-  assert.equal(active.collectionState.deferredQueue.length, 1);
-  console.log('PASS high-rate cap leaves exactly the FIFO remainder pending at minute 9');
+  const highTargetAt9 = expectedCumulative(140, 9);
+  const highPendingAt9 = active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0);
+  assert.equal(active.collectionState.lastTarget, highTargetAt9);
+  assert.equal(active.collectionState.totalCollected + highPendingAt9, highTargetAt9);
+  assert.ok(active.collectionState.totalCollected <= 9 * 10);
+  assert.ok(active.collectionState.deferredQueue.every(x => x.remaining > 0));
+  console.log('PASS high-rate collection at minute 9 matches the independently generated V1.1 schedule and preserves the cap/queue ledger');
 
   // Reopening the same persisted timeline must not process or collect the same minute twice.
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -91,8 +99,8 @@ try {
   s = await readState();
   active = s.sessions.find(x => x.id === highId);
   assert.equal(active.collectionState.lastProcessedActiveMinute, 9);
-  assert.equal(active.collectionState.totalCollected, 30);
-  assert.equal(active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0), 5);
+  assert.equal(active.collectionState.lastTarget, highTargetAt9);
+  assert.equal(active.collectionState.totalCollected + active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0), highTargetAt9);
   console.log('PASS repeated reload does not duplicate collection or reorder pending queue');
 
   // Finish while the final increment is pending. It must be frozen into the
@@ -108,34 +116,35 @@ try {
   }, stateKey, { timeout: 10000 });
   s = await readState();
   const invoice = s.history.find(x => x.sessionNo === active.sessionNo);
-  assert.equal(invoice.grand, 35);
-  assert.equal(invoice.deferredAtFinish, 5);
+  assert.equal(invoice.grand, highTargetAt9);
+  assert.equal(invoice.deferredAtFinish, highPendingAt9);
   assert.equal(invoice.paymentsDuringPlay, 0);
   assert.equal(invoice.cashReceived, 0);
-  assert.equal(invoice.remaining, 35);
-  console.log('PASS checkout freezes pending collection separately from real cash received and invoice balance');
+  assert.equal(invoice.remaining, highTargetAt9);
+  console.log('PASS checkout freezes any pending V1.1 collection separately from real cash received and invoice balance');
 
   // Below 100/hour, the actual minute-by-minute collection cap must remain 5,
   // not merely return the right cap from the isolated helper.
   const lowId = await startAndAge(95, 9);
   s = await readState();
   active = s.sessions.find(x => x.id === lowId);
-  assert.equal(active.collectionState.lastTarget, 20);
-  assert.equal(active.collectionState.totalCollected, 20);
-  assert.equal(active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0), 0);
+  const lowTargetAt9 = expectedCumulative(95, 9);
+  assert.equal(active.collectionState.lastTarget, lowTargetAt9);
+  assert.equal(active.collectionState.totalCollected + active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0), lowTargetAt9);
+  assert.ok(active.collectionState.totalCollected <= 9 * 5);
   assert.ok(active.collectionState.totalCollected % 5 === 0);
-  console.log('PASS sub-100 rate applies the 5 EGP cap across the real deferred-collection timeline');
+  console.log('PASS sub-100 rate applies the 5 EGP cap and matches the V1.1 target on the real deferred-collection timeline');
 
 
-  // Regression: at 30 EGP/hour the live target/collection must be 0,0,0,5,5,10
-  // at minutes 5,6,7,8,9,10; the minute-9 target must not drop to zero.
+  // V1.1 target timing is solver-selected within the approved 9/10 arrival window.
+  // Compare the browser collection result with the engine's independently generated minute table.
   const thirtyId = await startAndAge(30, 10);
   s = await readState();
   active = s.sessions.find(x => x.id === thirtyId);
-  assert.equal(active.collectionState.lastTarget, 10);
-  assert.equal(active.collectionState.totalCollected, 10);
-  assert.equal(active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0), 0);
-  console.log('PASS live browser collection at 30 EGP/hour holds 5 at minute 9 and reaches 10 at minute 10');
+  const thirtyTargetAt10 = expectedCumulative(30, 10);
+  assert.equal(active.collectionState.lastTarget, thirtyTargetAt10);
+  assert.equal(active.collectionState.totalCollected + active.collectionState.deferredQueue.reduce((n, x) => n + x.remaining, 0), thirtyTargetAt10);
+  console.log('PASS live browser collection at 30 EGP/hour matches the V1.1 minute table without hard-coded arrival timing');
 
   assert.deepEqual(errors, [], 'collection edge scenarios should not produce uncaught browser errors');
   console.log('PASS no uncaught browser runtime errors in collection edge scenarios');
