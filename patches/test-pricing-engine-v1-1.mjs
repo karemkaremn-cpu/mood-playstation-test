@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import Engine from './pricing-engine-v1-1.js';
+import './pricing-engine-v1-1.js';
+const Engine = globalThis.MoodPricingEngineV11;
 
 const summary = Engine.runSelfTest();
 assert.equal(summary.status, 'passed');
