@@ -28,6 +28,9 @@ jobs:
           test -f _site/index.html
           test -f _site/sw.js
 
+      - name: Confirm integration script is present
+        run: test -s patches/integrate-pricing-v1-1.py
+
       - name: Integrate V1.1 at the existing central billing function
         run: |
           set -euo pipefail
