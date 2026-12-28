@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - pricing-v1-1
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ concurrency:
 jobs:
   deploy:
     environment:
-      name: ${{ github.ref == 'refs/heads/main' && 'github-pages' || 'pricing-v1-1-validation' }}
+      name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
 
@@ -153,12 +154,12 @@ jobs:
           retention-days: 1
 
       - name: Upload website
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/pricing-v1-1'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
       - name: Publish test website
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/pricing-v1-1'
         id: deployment
         uses: actions/deploy-pages@v4
