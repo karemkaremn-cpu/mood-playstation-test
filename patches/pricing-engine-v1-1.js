@@ -416,6 +416,7 @@ function getMinuteTableForRate(hourlyRate) {
 }
 
 /* Compatibility API matching the existing app's central pricing function. */
+// Kept stable for integration: calculateCumulativeHourlyTarget(minutes, hourlyRate).
 function calculateCumulativeHourlyTarget(minutes, hourlyRate) {
   const mins = Math.max(0, Math.floor(Number(minutes) || 0));
   const rate = Number(hourlyRate);
