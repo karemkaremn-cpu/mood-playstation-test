@@ -19,7 +19,7 @@ concurrency:
 jobs:
   deploy:
     environment:
-      name: github-pages
+      name: ${{ github.ref == 'refs/heads/main' && 'github-pages' || 'pricing-v1-1-validation' }}
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
 
