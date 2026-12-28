@@ -1,12 +1,11 @@
-name: Integrate Pricing V1.1 Preview (No Deployment)
+name: Integrate and Test Pricing V1.1 Preview (No Deployment)
 
 on:
   push:
     branches:
       - pricing-v1-1
     paths:
-      - 'patches/pricing-engine-v1-1.js'
-      - 'patches/integrate-pricing-v1-1.py'
+      - 'patches/**'
       - '.github/workflows/integrate-pricing-preview.yml'
   workflow_dispatch:
 
@@ -14,29 +13,84 @@ permissions:
   contents: read
 
 jobs:
-  integrate-preview:
+  integrate-test-preview:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout test branch
         uses: actions/checkout@v4
 
-      - name: Extract the approved application bundle
+      - name: Extract approved application bundle
         run: |
           set -euo pipefail
           mkdir -p _site
           unzip -q 'Mood_PlayStation_CLOSE_DAY_SAVE_FIX_CANDIDATE_v2.zip' -d _site
           test -f _site/index.html
           test -f _site/sw.js
+          test -f _site/manifest.webmanifest
 
-      - name: Confirm integration script is present
-        run: test -s patches/integrate-pricing-v1-1.py
-
-      - name: Integrate V1.1 at the existing central billing function
+      - name: Apply existing storage and safety patches
         run: |
           set -euo pipefail
-          python3 patches/integrate-pricing-v1-1.py
+          test -f patches/browser-repository.js
+          test -f patches/validate-state.js
+          cp patches/browser-repository.js _site/src/storage/browser-repository.js
+          cp patches/validate-state.js _site/src/storage/validate-state.js
+          python3 patches/restore-safety-patch.py
+          python3 patches/alert-safety-patch.py
+          python3 patches/alert-priority-patch.py
+          python3 patches/payment-keypad-idempotency-patch.py
+          python3 patches/close-day-refresh-patch.py
+          python3 patches/reopen-closed-day-warning-patch.py
+          python3 patches/start-session-save-transaction-patch.py
+          python3 patches/history-date-safe-delete-patch.py
+          python3 patches/protect-invalid-aux-data-patch.py
 
-      - name: Advance service-worker cache for the test preview
+      - name: Preserve existing safe backup export behavior
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("_site/index.html")
+          source = path.read_text()
+          needle = "if (!await saveStateNow()) throw new Error('تعذر تأكيد حفظ آخر التعديلات؛ لم يتم إنشاء النسخة.');"
+          if source.count(needle) != 1:
+              raise SystemExit("Expected one saveStateNow export call; refusing patch")
+          pos = source.index(needle)
+          line_start = source.rfind("\n", 0, pos) + 1
+          indent = source[line_start:pos]
+          prefix = (
+              indent + "const previousBundle = await repository.loadBundle();\n" +
+              indent + "const previousRevision = Number(previousBundle?.revision) || 0;\n" +
+              indent + "const expectedState = JSON.stringify(appState);\n" +
+              indent + "const expectedInventory = JSON.stringify(inventoryItems);\n" +
+              indent + "const expectedOffers = JSON.stringify(activeOffers);\n"
+          )
+          source = source[:line_start] + prefix + source[line_start:]
+          bundle_needle = "const bundle = await repository.loadBundle();"
+          if source.count(bundle_needle) != 1:
+              raise SystemExit("Expected one export bundle read; refusing patch")
+          pos = source.index(bundle_needle)
+          guard_pos = source.index("if (!bundle)", pos)
+          line_end = source.find("\n", guard_pos)
+          if line_end < 0:
+              raise SystemExit("Could not locate export null guard")
+          guard = (
+              indent + "if (JSON.stringify(bundle.state) !== expectedState ||\n" +
+              indent + "    JSON.stringify(bundle.inventory) !== expectedInventory ||\n" +
+              indent + "    JSON.stringify(bundle.offers) !== expectedOffers) {\n" +
+              indent + "  throw new Error('تم إيقاف إنشاء النسخة لأن البيانات المقروءة من التخزين لا تطابق أحدث بيانات البرنامج. لم يتم إنشاء نسخة قديمة.');\n" +
+              indent + "}\n" +
+              indent + "if (!(Number(bundle.revision) > previousRevision)) {\n" +
+              indent + "  throw new Error('لم يتقدم رقم إصدار التخزين بعد الحفظ؛ أوقفنا إنشاء النسخة لحماية بياناتك.');\n" +
+              indent + "}\n"
+          )
+          source = source[:line_end + 1] + guard + source[line_end + 1:]
+          path.write_text(source)
+          PY
+
+      - name: Integrate Pricing Engine V1.1
+        run: python3 patches/integrate-pricing-v1-1.py
+
+      - name: Advance service-worker cache
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -56,10 +110,12 @@ jobs:
               raise SystemExit("No service worker file was found.")
           PY
 
-      - name: Verify application JavaScript syntax and integration structure
+      - name: Syntax and integration structure checks
         run: |
           set -euo pipefail
           node --check patches/pricing-engine-v1-1.js
+          node --check _site/src/storage/browser-repository.js
+          node --check _site/src/storage/validate-state.js
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -68,7 +124,7 @@ jobs:
           if not match:
               raise SystemExit("Main module script not found.")
           Path("/tmp/mood-main-check.mjs").write_text(match.group(1))
-          for required in (
+          required = (
               "const MoodPricingEngineV11 = (() => {",
               "return MoodPricingEngineV11.calculateCumulativeHourlyTarget(minutes, hourlyRate);",
               "function calculateTimeCost(minutes, hourlyRate, options = {})",
@@ -76,21 +132,62 @@ jobs:
               "calculateTimeCost(plannedMins, curRate, { isOvertime: false, isInitialSession: false })",
               "calculateTimeCost(plannedVal, rate, { isOvertime: false, isInitialSession: false })",
               "calculateTimeCost(segMins, seg.rate)"
-          ):
-              if source.count(required) != 1:
-                  raise SystemExit("Integration guard failed: " + required)
+          )
+          for item in required:
+              if source.count(item) != 1:
+                  raise SystemExit("Integration guard failed: " + item)
           if source.count("const MoodPricingEngineV11 = (() => {") != 1:
-              raise SystemExit("V1.1 engine was not injected exactly once.")
-          print("PASS: V1.1 is wired to the original central pricing API.")
-          print("PASS: all four pre-existing billing call sites remain intact.")
+              raise SystemExit("V1.1 engine must be injected exactly once.")
+          print("PASS central pricing API and all existing callers remain intact.")
           PY
           node --check /tmp/mood-main-check.mjs
           grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v5`;' _site/sw.js
 
-      - name: Upload integrated preview artifact (not published)
+      - name: Run backup and V1.1 pricing tests
+        run: |
+          printf '{"type":"module"}' > _site/package.json
+          node patches/test-backup-export.mjs
+          node patches/test-pricing-engine-v1-1.mjs
+          rm _site/package.json
+
+      - name: Run Chromium browser regression suite
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          mkdir -p /tmp/mood-test-root/mood-playstation-test
+          cp -a _site/. /tmp/mood-test-root/mood-playstation-test/
+          python3 -m http.server 4173 --directory /tmp/mood-test-root >/tmp/mood-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/mood-playstation-test/ >/dev/null; then break; fi
+            sleep 1
+          done
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-restore.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-operations.mjs
+          TEST_BASE_URL=http://localhost:4173/mood-playstation-test/ node patches/test-browser-offline.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-billing.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-payment-idempotency.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-collection-edge.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-session-management.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-day-close-failure.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-day-close-persistent.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-close-day-refresh.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-reopen-closed-day.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-start-session-save-failure.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-history-date-delete.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-preserve-malformed-data.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-profile-restart.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-edge.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-priority.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-fallbacks.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-storage-edge.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-storage-persistent.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-storage-unavailable.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-backup-failure.mjs
+
+      - name: Upload integrated and tested preview artifact (not published)
         uses: actions/upload-artifact@v4
         with:
-          name: mood-playstation-pricing-v1-1-integrated-preview
+          name: mood-playstation-pricing-v1-1-tested-preview
           path: _site/
           if-no-files-found: error
           retention-days: 7
