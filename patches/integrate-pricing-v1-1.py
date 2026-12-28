@@ -67,6 +67,11 @@ if source.count("return MoodPricingEngineV11.calculateCumulativeHourlyTarget(min
 if source.count("function calculateTimeCost(minutes, hourlyRate, options = {})") != 1:
     raise SystemExit("Existing calculateTimeCost API was unexpectedly changed or removed.")
 
+required_call_sites = ["calculateTimeCost(ms / 60000, run.rate)","calculateTimeCost(plannedMins, curRate, { isOvertime: false, isInitialSession: false })","calculateTimeCost(plannedVal, rate, { isOvertime: false, isInitialSession: false })","calculateTimeCost(segMins, seg.rate)"]
+for call_site in required_call_sites:
+    if source.count(call_site) != 1:
+        raise SystemExit("Existing billing caller missing or duplicated: " + call_site)
+
 app_path.write_text(source, encoding="utf-8")
 print("PASS: V1.1 engine injected once; existing central API delegates to it.")
 print("PASS: calculateTimeCost and all other application code were left intact.")
