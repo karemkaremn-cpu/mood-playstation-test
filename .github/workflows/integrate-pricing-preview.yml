@@ -1,0 +1,93 @@
+name: Integrate Pricing V1.1 Preview (No Deployment)
+
+on:
+  push:
+    branches:
+      - pricing-v1-1
+    paths:
+      - 'patches/pricing-engine-v1-1.js'
+      - 'patches/integrate-pricing-v1-1.py'
+      - '.github/workflows/integrate-pricing-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integrate-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Extract the approved application bundle
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          unzip -q 'Mood_PlayStation_CLOSE_DAY_SAVE_FIX_CANDIDATE_v2.zip' -d _site
+          test -f _site/index.html
+          test -f _site/sw.js
+
+      - name: Integrate V1.1 at the existing central billing function
+        run: |
+          set -euo pipefail
+          python3 patches/integrate-pricing-v1-1.py
+
+      - name: Advance service-worker cache for the test preview
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("_site/sw.js"), Path("_site/public/sw.js")]
+          found = False
+          for path in candidates:
+              if not path.exists():
+                  continue
+              source = path.read_text()
+              old = "${CACHE_PREFIX}v3"
+              new = "${CACHE_PREFIX}v5"
+              if old not in source:
+                  raise SystemExit(f"Expected original cache marker missing in {path}")
+              path.write_text(source.replace(old, new))
+              found = True
+          if not found:
+              raise SystemExit("No service worker file was found.")
+          PY
+
+      - name: Verify application JavaScript syntax and integration structure
+        run: |
+          set -euo pipefail
+          node --check patches/pricing-engine-v1-1.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("_site/index.html").read_text()
+          match = re.search(r'<script type="module">(.*?)</script>', source, re.S)
+          if not match:
+              raise SystemExit("Main module script not found.")
+          Path("/tmp/mood-main-check.mjs").write_text(match.group(1))
+          for required in (
+              "const MoodPricingEngineV11 = (() => {",
+              "return MoodPricingEngineV11.calculateCumulativeHourlyTarget(minutes, hourlyRate);",
+              "function calculateTimeCost(minutes, hourlyRate, options = {})",
+              "calculateTimeCost(ms / 60000, run.rate)",
+              "calculateTimeCost(plannedMins, curRate, { isOvertime: false, isInitialSession: false })",
+              "calculateTimeCost(plannedVal, rate, { isOvertime: false, isInitialSession: false })",
+              "calculateTimeCost(segMins, seg.rate)"
+          ):
+              if source.count(required) != 1:
+                  raise SystemExit("Integration guard failed: " + required)
+          if source.count("const MoodPricingEngineV11 = (() => {") != 1:
+              raise SystemExit("V1.1 engine was not injected exactly once.")
+          print("PASS: V1.1 is wired to the original central pricing API.")
+          print("PASS: all four pre-existing billing call sites remain intact.")
+          PY
+          node --check /tmp/mood-main-check.mjs
+          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v5`;' _site/sw.js
+
+      - name: Upload integrated preview artifact (not published)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mood-playstation-pricing-v1-1-integrated-preview
+          path: _site/
+          if-no-files-found: error
+          retention-days: 7
