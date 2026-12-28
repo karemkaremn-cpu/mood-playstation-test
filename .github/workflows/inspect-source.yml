@@ -1,0 +1,35 @@
+name: Inspect Mood PlayStation Test source (no deployment)
+
+on:
+  push:
+    branches:
+      - pricing-v1-1
+    paths:
+      - ".github/workflows/inspect-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract original application bundle
+        run: |
+          mkdir -p _inspection
+          unzip -o 'Mood_PlayStation_CLOSE_DAY_SAVE_FIX_CANDIDATE_v2.zip' -d _inspection
+          test -f _inspection/index.html
+          test -f _inspection/manifest.webmanifest
+          test -f _inspection/sw.js
+          echo "Extracted application source files:"
+          find _inspection -maxdepth 3 -type f | sort
+      - name: Upload extracted source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: mood-playstation-v1-1-source-inspection
+          path: _inspection/
+          if-no-files-found: error
+          retention-days: 3
