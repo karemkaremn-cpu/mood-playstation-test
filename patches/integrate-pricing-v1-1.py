@@ -45,7 +45,7 @@ wrapped_engine = (
 marker = "      /* Billing Engine — cumulative target pricing"
 source = source.replace(marker, wrapped_engine + marker, 1)
 
-old_comment = """/* Billing Engine — cumulative target pricing (approved 2026-12-20 rules)
+old_comment = """      /* Billing Engine — cumulative target pricing (approved 2026-12-20 rules)
          - Four 15-minute quarters per hour.
          - Within each quarter, target stations are minute 5, 8, 9 and 10.
          - Stations 5/8 use the half-quarter target; 9/10 use the full-quarter target.
@@ -57,7 +57,7 @@ old_comment = """/* Billing Engine — cumulative target pricing (approved 2026-
 """
 if source.count(old_comment) != 1:
     raise SystemExit("Expected exactly one legacy billing comment; refusing to leave stale pricing documentation.")
-v11_comment = """/* Billing Engine — cumulative target pricing (approved V1.1 arrival-window engine)
+v11_comment = """      /* Billing Engine — cumulative target pricing (approved V1.1 arrival-window engine)
          - The independent V1.1 solver computes the full hourly increase schedule from the approved rules.
          - Quarter targets, arrival windows, grace intervals, increment sizes and all eight ranking criteria
            are enforced inside MoodPricingEngineV11; no old fixed-station schedule is used.
