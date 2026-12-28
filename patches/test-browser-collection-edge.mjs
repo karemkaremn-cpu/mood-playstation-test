@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import Engine from './pricing-engine-v1-1.js';
+import './pricing-engine-v1-1.js';
+const Engine = globalThis.MoodPricingEngineV11;
 
 const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playstation-test/';
 const stateKey = 'mood_ps_pro_v5_test';
