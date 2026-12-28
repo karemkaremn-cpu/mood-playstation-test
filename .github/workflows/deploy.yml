@@ -153,10 +153,12 @@ jobs:
           retention-days: 1
 
       - name: Upload website
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
       - name: Publish test website
+        if: github.ref == 'refs/heads/main'
         id: deployment
         uses: actions/deploy-pages@v4
