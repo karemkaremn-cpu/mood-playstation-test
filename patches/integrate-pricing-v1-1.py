@@ -45,11 +45,17 @@ wrapped_engine = (
 marker = "      /* Billing Engine — cumulative target pricing"
 source = source.replace(marker, wrapped_engine + marker, 1)
 
-legacy_comment_pattern = re.compile(
-    r"/\* Billing Engine — cumulative target pricing.*?\*/",
-    re.S,
-)
-if len(list(legacy_comment_pattern.finditer(source))) != 1:
+old_comment = """/* Billing Engine — cumulative target pricing (approved 2026-12-20 rules)
+         - Four 15-minute quarters per hour.
+         - Within each quarter, target stations are minute 5, 8, 9 and 10.
+         - Stations 5/8 use the half-quarter target; 9/10 use the full-quarter target.
+         - Round down at 5 and 9; round up at 8 and 10, always to a multiple of 5.
+         - The target remains unchanged between stations and reaches the hourly rate
+           exactly at minute 60. Completed hours are charged at the full hourly rate.
+         - Pricing is intentionally independent of collection/deferred-payment logic.
+         - Time is billed in completed whole minutes; seconds do not advance the target. */
+"""
+if source.count(old_comment) != 1:
     raise SystemExit("Expected exactly one legacy billing comment; refusing to leave stale pricing documentation.")
 v11_comment = """/* Billing Engine — cumulative target pricing (approved V1.1 arrival-window engine)
          - The independent V1.1 solver computes the full hourly increase schedule from the approved rules.
@@ -58,7 +64,7 @@ v11_comment = """/* Billing Engine — cumulative target pricing (approved V1.1 
          - Every existing caller continues through calculateCumulativeHourlyTarget/calculateTimeCost.
          - Collection caps, deferred-payment handling, invoices and payment ledgers remain separate. */
 """
-source = legacy_comment_pattern.sub(lambda _: v11_comment, source, count=1)
+source = source.replace(old_comment, v11_comment, 1)
 
 pattern = re.compile(
     r"function calculateCumulativeHourlyTarget\(minutes, hourlyRate\) \{.*?\n      \}",
