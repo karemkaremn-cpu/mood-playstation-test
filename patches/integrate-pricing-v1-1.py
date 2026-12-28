@@ -49,16 +49,19 @@ pattern = re.compile(
     r"function calculateCumulativeHourlyTarget\(minutes, hourlyRate\) \{.*?\n      \}",
     re.S,
 )
-matches = list(pattern.finditer(source))
+billing_marker = "      /* Billing Engine — cumulative target pricing"
+billing_position = source.index(billing_marker)
+billing_section = source[billing_position:]
+matches = list(pattern.finditer(billing_section))
 if len(matches) != 1:
     raise SystemExit(
-        f"Expected exactly one existing central calculation function, found {len(matches)}."
+        f"Expected exactly one central calculation function after billing marker, found {len(matches)}."
     )
 
 replacement = """function calculateCumulativeHourlyTarget(minutes, hourlyRate) {
         return MoodPricingEngineV11.calculateCumulativeHourlyTarget(minutes, hourlyRate);
       }"""
-source = pattern.sub(replacement, source, count=1)
+source = source[:billing_position] + pattern.sub(replacement, billing_section, count=1)
 
 if source.count("const MoodPricingEngineV11 = (() => {") != 1:
     raise SystemExit("V1.1 isolated module insertion check failed.")
