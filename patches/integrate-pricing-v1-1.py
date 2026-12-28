@@ -46,7 +46,7 @@ marker = "      /* Billing Engine — cumulative target pricing"
 source = source.replace(marker, wrapped_engine + marker, 1)
 
 legacy_comment_pattern = re.compile(
-    r"/\\* Billing Engine — cumulative target pricing.*?\\*/",
+    r"/\* Billing Engine — cumulative target pricing.*?\*/",
     re.S,
 )
 if len(list(legacy_comment_pattern.finditer(source))) != 1:
