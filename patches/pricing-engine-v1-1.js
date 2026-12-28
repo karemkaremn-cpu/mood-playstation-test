@@ -334,8 +334,8 @@ function solvePrice(hourlyPrice) {
     evaluated_combinations: evaluatedCombinations,
     pruning_certificate: pruned.certificate,
     events: bestEvents,
-    score: bestScore.slice(0, 8).map((value, i) =>
-      i === 4 ? Number(value) / Number(bestScore[5]) : value),
+    score: [bestScore[0], bestScore[1], bestScore[2], bestScore[3],
+      Number(bestScore[4]) / Number(bestScore[5]), bestScore[6], bestScore[7]],
     tie_vector: bestScore[8],
     details: bestDetails
   };
