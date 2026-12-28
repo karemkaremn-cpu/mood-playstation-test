@@ -341,6 +341,94 @@ function solvePrice(hourlyPrice) {
   };
 }
 
+function bruteForceBest(price) {
+  const targets = quarterTargets(price);
+  const allowTen = price > 100;
+  const rawSets = [];
+  let previousTarget = 0;
+  for (let i = 0; i < QUARTERS.length; i++) {
+    const q = QUARTERS[i];
+    rawSets.push(generateQuarterCandidates(
+      targets[i] - previousTarget, q.start, q.window, allowTen
+    ));
+    previousTarget = targets[i];
+  }
+  if (rawSets.some(group => group.length === 0)) {
+    return { count: 0, score: null, events: null };
+  }
+
+  let bestScore = null;
+  let bestEvents = null;
+  let count = 0;
+  function visit(index, selected) {
+    if (index === rawSets.length) {
+      const events = selected.flat();
+      const evaluated = evaluateCompleteSchedule(events, targets);
+      count++;
+      if (bestScore === null || compareScores(evaluated.score, bestScore) < 0) {
+        bestScore = evaluated.score;
+        bestEvents = events;
+      }
+      return;
+    }
+    for (const candidate of rawSets[index]) {
+      selected.push(candidate);
+      visit(index + 1, selected);
+      selected.pop();
+    }
+  }
+  visit(0, []);
+  return { count, score: bestScore, events: bestEvents };
+}
+
+function scoreKeyFromResult(result) {
+  const d = result.details;
+  return [
+    d.C1, d.L2, d.C2, d.maximum_duration,
+    BigInt(d.J_D.numerator), BigInt(d.J_D.denominator),
+    d.maximum_commercial_gap, d.sum_commercial_gaps,
+    result.tie_vector
+  ];
+}
+
+/* Full supported-range self-test; defined for GitHub Actions, not run at app startup. */
+function runSelfTest() {
+  let tested = 0;
+  let totalCombinations = 0;
+  let maximumCombinations = { count: 0, price: null };
+
+  for (let price = 20; price <= 325; price += 5) {
+    const result = solvePrice(price);
+    const [valid, reason] = validateSolution(result);
+    if (result.status !== "optimal_exhaustive" || !valid) {
+      throw new Error("Self-test failed at " + price + " EGP: " + reason);
+    }
+    tested++;
+    totalCombinations += result.evaluated_combinations;
+    if (result.evaluated_combinations > maximumCombinations.count) {
+      maximumCombinations = { count: result.evaluated_combinations, price };
+    }
+  }
+
+  const bruteChecks = [];
+  for (const price of [20, 30]) {
+    const brute = bruteForceBest(price);
+    const compressed = solvePrice(price);
+    if (compareScores(brute.score, scoreKeyFromResult(compressed)) !== 0) {
+      throw new Error("Independent brute-force mismatch at " + price + " EGP.");
+    }
+    bruteChecks.push({ price, combinations: brute.count });
+  }
+
+  return {
+    status: "passed",
+    supported_prices_checked: tested,
+    total_combinations_evaluated: totalCombinations,
+    maximum_remaining_combinations: maximumCombinations,
+    independent_brute_force_checks: bruteChecks
+  };
+}
+
 function buildMinuteTable(result) {
   if (!result || result.status !== "optimal_exhaustive") return [];
   const increases = new Map(result.events);
@@ -419,11 +507,12 @@ function getMinuteTableForRate(hourlyRate) {
 // Kept stable for integration: calculateCumulativeHourlyTarget(minutes, hourlyRate).
 function calculateCumulativeHourlyTarget(minutes, hourlyRate) {
   const mins = Math.max(0, Math.floor(Number(minutes) || 0));
+  if (mins <= 0) return 0;
   const rate = Number(hourlyRate);
+  if (!Number.isFinite(rate) || rate <= 0) return 0;
   if (!Number.isSafeInteger(rate) || rate < 20 || rate > 325 || rate % 5 !== 0) {
     throw new RangeError("V1.1 supports hourly prices from 20 to 325 EGP in multiples of 5.");
   }
-  if (mins <= 0) return 0;
   const fullHours = Math.floor(mins / 60);
   const minuteInHour = mins % 60;
   if (minuteInHour === 0) return fullHours * rate;
@@ -443,6 +532,8 @@ const MoodPricingEngineV11 = Object.freeze({
   graceMinutes: GRACE_MINUTES,
   quarterTargets,
   solvePrice,
+  bruteForceBest,
+  runSelfTest,
   buildMinuteTable,
   calculateCumulativeHourlyTarget,
   calculateTimeCost,
