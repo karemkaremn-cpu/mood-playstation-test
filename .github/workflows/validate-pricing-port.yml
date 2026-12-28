@@ -1,0 +1,37 @@
+name: Validate Pricing V1.1 JavaScript Port
+
+on:
+  push:
+    branches:
+      - pricing-v1-1
+    paths:
+      - 'patches/pricing-engine-v1-1.js'
+      - '.github/workflows/validate-pricing-port.yml'
+  workflow_dispatch:
+
+jobs:
+  validate-port:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: JavaScript syntax check
+        run: node --check patches/pricing-engine-v1-1.js
+      - name: Verify exported API without running pricing cases
+        run: |
+          node - <<'NODE'
+          const engine = require('./patches/pricing-engine-v1-1.js');
+          const required = ['quarterTargets', 'solvePrice', 'buildMinuteTable', 'validateSolution'];
+          for (const key of required) {
+            if (typeof engine[key] !== 'function') throw new Error('Missing API: ' + key);
+          }
+          if (engine.version !== '1.1') throw new Error('Wrong engine version');
+          if (engine.supportedHourlyPriceMin !== 20 || engine.supportedHourlyPriceMax !== 325) {
+            throw new Error('Wrong supported price range');
+          }
+          console.log('PASS: V1.1 module loads and exposes the expected API.');
+          NODE
