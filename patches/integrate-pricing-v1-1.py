@@ -1,0 +1,72 @@
+from pathlib import Path
+import re
+
+ROOT = Path(".")
+app_path = ROOT / "_site" / "index.html"
+engine_path = ROOT / "patches" / "pricing-engine-v1-1.js"
+
+if not app_path.is_file() or not engine_path.is_file():
+    raise SystemExit("Required application or V1.1 engine source is missing.")
+
+source = app_path.read_text(encoding="utf-8")
+engine = engine_path.read_text(encoding="utf-8")
+
+if source.count("/* Billing Engine — cumulative target pricing") != 1:
+    raise SystemExit("Expected exactly one central billing section; refusing integration.")
+if "const MoodPricingEngineV11" in source:
+    raise SystemExit("V1.1 engine already appears in the application; refusing duplicate injection.")
+if engine.count("const MoodPricingEngineV11 = Object.freeze({") != 1:
+    raise SystemExit("Expected one V1.1 export object; refusing to wrap unknown source.")
+
+engine = engine.replace('"use strict";', "", 1)
+engine = engine.replace(
+    "const MoodPricingEngineV11 = Object.freeze({",
+    "return Object.freeze({",
+    1,
+)
+node_exports = """if (typeof module !== "undefined" && module.exports) {
+  module.exports = MoodPricingEngineV11;
+}
+if (typeof globalThis !== "undefined") {
+  globalThis.MoodPricingEngineV11 = MoodPricingEngineV11;
+}
+"""
+if engine.count(node_exports) != 1:
+    raise SystemExit("Expected the exact Node/browser export footer; refusing integration.")
+engine = engine.replace(node_exports, "", 1)
+
+wrapped_engine = (
+    "      // Mood PlayStation Pricing Engine V1.1 — isolated runtime module.\n"
+    "      const MoodPricingEngineV11 = (() => {\n"
+    + engine.rstrip()
+    + "\n      })();\n\n"
+)
+
+marker = "      /* Billing Engine — cumulative target pricing"
+source = source.replace(marker, wrapped_engine + marker, 1)
+
+pattern = re.compile(
+    r"function calculateCumulativeHourlyTarget\\(minutes, hourlyRate\\) \\{.*?\\n      \\}",
+    re.S,
+)
+matches = list(pattern.finditer(source))
+if len(matches) != 1:
+    raise SystemExit(
+        f"Expected exactly one existing central calculation function, found {len(matches)}."
+    )
+
+replacement = """function calculateCumulativeHourlyTarget(minutes, hourlyRate) {
+        return MoodPricingEngineV11.calculateCumulativeHourlyTarget(minutes, hourlyRate);
+      }"""
+source = pattern.sub(replacement, source, count=1)
+
+if source.count("const MoodPricingEngineV11 = (() => {") != 1:
+    raise SystemExit("V1.1 isolated module insertion check failed.")
+if source.count("return MoodPricingEngineV11.calculateCumulativeHourlyTarget(minutes, hourlyRate);") != 1:
+    raise SystemExit("Central calculation delegation check failed.")
+if source.count("function calculateTimeCost(minutes, hourlyRate, options = {})") != 1:
+    raise SystemExit("Existing calculateTimeCost API was unexpectedly changed or removed.")
+
+app_path.write_text(source, encoding="utf-8")
+print("PASS: V1.1 engine injected once; existing central API delegates to it.")
+print("PASS: calculateTimeCost and all other application code were left intact.")
