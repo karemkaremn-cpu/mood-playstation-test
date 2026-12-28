@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - pricing-v1-1
   workflow_dispatch:
 
 permissions:
@@ -53,7 +54,7 @@ jobs:
                   source = path.read_text()
                   if "${CACHE_PREFIX}v3" not in source:
                       raise SystemExit(f"Expected cache version marker missing in {name}")
-                  path.write_text(source.replace("${CACHE_PREFIX}v3", "${CACHE_PREFIX}v4"))
+                  path.write_text(source.replace("${CACHE_PREFIX}v3", "${CACHE_PREFIX}v5"))
           path = Path("_site/index.html")
           source = path.read_text()
           needle = "if (!await saveStateNow()) throw new Error('تعذر تأكيد حفظ آخر التعديلات؛ لم يتم إنشاء النسخة.');"
@@ -91,7 +92,7 @@ jobs:
           source = source[:line_end + 1] + guard + source[line_end + 1:]
           path.write_text(source)
           PY
-          python3 patches/pricing-monotonic-patch.py
+          python3 patches/integrate-pricing-v1-1.py
           node --check _site/src/storage/browser-repository.js
           node --check _site/src/storage/validate-state.js
           python3 - <<'PY'
@@ -106,9 +107,9 @@ jobs:
           node --check /tmp/mood-main-check.mjs
           printf '{"type":"module"}' > _site/package.json
           node patches/test-backup-export.mjs
-          node patches/test-pricing-engine.mjs
+          node patches/test-pricing-engine-v1-1.mjs
           rm _site/package.json
-          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v4`;' _site/sw.js
+          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v5`;' _site/sw.js
 
       - name: Run Chromium browser recovery tests
         run: |
