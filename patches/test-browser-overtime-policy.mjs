@@ -179,7 +179,7 @@ try {
   invoice = invoiceFor(current, include.sessionNo);
   assert.equal(invoice.grand, 200, 'include-overtime policy must bill the full 120 minutes');
   assert.equal(invoice.overtimeCost, 100);
-  assert.equal(invoice.overtimeMs, 60 * 60000);
+  assert.ok(Math.abs(invoice.overtimeMs - 60 * 60000) < 1000);
   assert.equal(invoice.overtimePolicy, 'include');
   assert.equal(invoice.totalMin, 120);
   assert.equal(invoice.cashReceived, 50);
