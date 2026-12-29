@@ -176,8 +176,7 @@ new_duration = """          if ($('do-ok-btn')) {
                 tickLoop();
                 showToast(`تم تغيير المدة إلى (${formatPlanLabel(s.planned)})`);
               } catch (err) {
-                const index = appState.sessions.findIndex(item => String(item.id) === String(sid));
-                if (index >= 0) appState.sessions[index] = rollbackSession;
+                Object.assign(s, rollbackSession);
                 appState.undo = rollbackUndo;
                 renderSessions();
                 tickLoop();
@@ -301,8 +300,7 @@ new_time_ok = """          if ($('ct-ok-btn')) {
                 tickLoop();
                 showToast(isStart ? 'تم تحديث وقت البداية' : 'تم تحديث وقت النهاية');
               } catch (err) {
-                const index = appState.sessions.findIndex(item => String(item.id) === String(sid));
-                if (index >= 0) appState.sessions[index] = rollbackSession;
+                Object.assign(s, rollbackSession);
                 appState.undo = rollbackUndo;
                 renderSessions();
                 tickLoop();
