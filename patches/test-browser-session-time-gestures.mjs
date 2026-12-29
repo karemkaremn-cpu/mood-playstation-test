@@ -130,7 +130,7 @@ try {
     await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-slot').click();
-    await page.locator('[data-ctk="12"]').click();
+    console.log('DEBUG midnight hour keypad:', await page.locator('[data-ctk]').evaluateAll(nodes => nodes.map(n => ({key:n.getAttribute('data-ctk'), text:n.textContent?.trim(), aria:n.getAttribute('aria-label')}))));
     await page.locator('#ct-m-slot').click();
     await page.locator('[data-ctk="55"]').click();
     await page.locator('#ct-ok-btn').click();
