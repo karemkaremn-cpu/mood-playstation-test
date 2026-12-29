@@ -53,6 +53,14 @@ jobs:
               print(f"\\n===== SOURCE LINES {a+1}-{b} =====")
               for j in range(a,b): print(f"{j+1}: {source[j]}")
           PY
+      - name: Inspect exact collection reconciliation and billing cutoff callers
+        run: |
+          echo '=== COLLECTION RECONCILIATION ==='
+          nl -ba _inspection/index.html | sed -n '4360,4410p;4450,4585p;6108,6128p'
+          echo '=== COLLECTION STATE USAGES ==='
+          grep -nE 'totalCollected|displayFloor|lastTarget|pendingAtFinish|overtimePolicy|getOvertimeMs' _inspection/index.html
+          echo '=== CHECKOUT FINAL HISTORY ==='
+          nl -ba _inspection/index.html | sed -n '7350,7445p'
       - name: Upload extracted source for inspection
         uses: actions/upload-artifact@v4
         with:
