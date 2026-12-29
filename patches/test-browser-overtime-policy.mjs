@@ -62,8 +62,10 @@ async function ageSession(id, minutes) {
   await ready();
 }
 async function expand(id) {
-  await page.locator('[data-toggle-card="' + id + '"]').click();
   const details = page.locator('[data-details-for="' + id + '"]');
+  if (!(await details.isVisible().catch(() => false))) {
+    await page.locator('[data-toggle-card="' + id + '"]').click();
+  }
   await details.waitFor({ state: 'visible' });
   return details;
 }
