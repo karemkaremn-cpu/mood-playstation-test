@@ -130,9 +130,16 @@ try {
     await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-slot').click();
-    console.log('DEBUG midnight hour keypad:', await page.locator('[data-ctk]').evaluateAll(nodes => nodes.map(n => ({key:n.getAttribute('data-ctk'), text:n.textContent?.trim(), aria:n.getAttribute('aria-label')}))));
+    // The keypad is digit-based (1 then 2), not a single "12" key.
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('[data-ctk="2"]').click();
     await page.locator('#ct-m-slot').click();
-    await page.locator('[data-ctk="55"]').click();
+    await page.locator('[data-ctk="5"]').click();
+    await page.locator('[data-ctk="5"]').click();
+    // The editor initially proposes a time based on the current clock (8 AM);
+    // explicitly select AM for the requested 12:55 AM end time.
+    await page.locator('#ct-ap-toggle').click();
+    assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
     await page.locator('#ct-ok-btn').click();
     await waitSession(page, 's.sessions[0].customEndAt !== null');
     const saved = (await readState(page)).sessions[0];
