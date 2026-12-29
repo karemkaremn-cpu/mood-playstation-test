@@ -25,8 +25,8 @@ once(
       function getSessionBillingTimestamp(s, now = Date.now()) {
         const at = Number.isFinite(Number(now)) ? Number(now) : Date.now();
         if (!s || s.overtimePolicy !== 'stop-at-end') return at;
-        const plannedEndAt = getPlannedEndMs(s, at);
-        return plannedEndAt == null ? at : Math.min(at, plannedEndAt);
+        const selectedEndAt = s.customEndAt == null ? null : Number(s.customEndAt);
+        return Number.isFinite(selectedEndAt) && selectedEndAt > 0 ? Math.min(at, selectedEndAt) : at;
       }
 
 """,
@@ -39,7 +39,7 @@ once(
       }
 """,
 """      function getOvertimeMs(s, now) {
-        if (s && s.overtimePolicy === 'stop-at-end' && getPlannedEndMs(s, now) != null) return 0;
+        if (s && s.overtimePolicy === 'stop-at-end' && s.customEndAt != null) return 0;
         return getSessionActiveTimeline(s, now).overtimeMs;
       }
 """,
@@ -72,7 +72,7 @@ once(
 """,
 """      function getLiveDisplayedPlayTotal(s, bill) {
         if (!s || !bill) return toNum(bill && bill.playTotal);
-        if (s.overtimePolicy === 'stop-at-end' && getPlannedEndMs(s, Date.now()) != null) return toNum(bill.playTotal);
+        if (s.overtimePolicy === 'stop-at-end' && s.customEndAt != null) return toNum(bill.playTotal);
         const state = ensureSessionCollectionState(s, Date.now());
         if (!state || state.closedAt) return toNum(bill.playTotal);
         state.displayFloor = Math.max(0, toNum(state.displayFloor), toNum(bill.playTotal));
