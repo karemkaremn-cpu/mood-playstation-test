@@ -93,6 +93,7 @@ jobs:
           path.write_text(source)
           PY
           python3 patches/integrate-pricing-v1-1.py
+          python3 patches/session-time-gesture-and-save-patch.py
           node --check _site/src/storage/browser-repository.js
           node --check _site/src/storage/validate-state.js
           python3 - <<'PY'
@@ -129,6 +130,7 @@ jobs:
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-payment-idempotency.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-collection-edge.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-session-management.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-session-time-gestures.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-day-close-failure.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-day-close-persistent.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-close-day-refresh.mjs
