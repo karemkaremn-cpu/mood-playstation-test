@@ -40,6 +40,14 @@ async function doubleTap(locator) {
   await locator.dblclick({ delay: 90 });
 }
 
+async function chooseIncludeIfPrompted(page) {
+  const button = page.locator('#ot-policy-include-btn');
+  try {
+    await button.waitFor({ state: 'visible', timeout: 300 });
+    await button.click();
+  } catch {}
+}
+
 try {
   // Morning: single tap on a time cell expands the card; double tap opens its editor.
   {
@@ -92,6 +100,7 @@ try {
     await doubleTap(endBox);
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     await waitSession(page, `s.sessions[0].customEndAt !== null && s.sessions[0].planned > 0`);
     console.log('PASS an open session can be given an explicit end time and saved once');
 
