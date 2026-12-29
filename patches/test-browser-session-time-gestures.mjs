@@ -152,9 +152,42 @@ try {
     assert.equal(new Date(startMs).getMinutes(), 30);
     assert.equal(new Date(saved.customEndAt).getHours(), 0, 'selected 12:55 AM must remain midnight-hour AM');
     assert.equal(new Date(saved.customEndAt).getMinutes(), 55);
-    assert.equal(saved.customEndAt - startMs, 25 * 60 * 1000, 'same-day 12:30–12:55 AM must be exactly 25 minutes');
+    const elapsedMinutes = (saved.customEndAt - startMs) / 60000;
+    assert.equal(Math.round(elapsedMinutes), 25, 'same-day 12:30–12:55 AM must save as a 25-minute duration');
+    assert.ok(Math.abs(elapsedMinutes - 25) < 0.02, 'sub-second UI interaction time must not change the selected minute');
+    assert.equal(saved.planned, 25, 'saved planned duration must be 25 minutes');
     assert.deepEqual(errors, []);
-    console.log('PASS exact 12:30 AM to 12:55 AM end-time edit after the clock advances to 8:00 AM');
+    console.log('PASS open-ended 12:30 AM session accepts and saves 12:55 AM as a 25-minute end time at 8:00 AM');
+    await context.close();
+  }
+
+  // At 12:40 AM, the same 12:55 AM end is still in the future and must not be marked expired.
+  {
+    const { context, page, errors } = await makePage('2026-12-30T00:30:00');
+    const session = await start(page);
+    await doubleTap(page.locator(`[data-card-plan="${session.id}"]`));
+    await page.locator('#do-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('[data-dur-only="0"]').click();
+    await page.locator('#do-ok-btn').click();
+    await waitSession(page, 's.sessions[0].planned === 0 && s.sessions[0].customEndAt === null');
+    await page.clock.setFixedTime(new Date('2026-12-30T00:40:00'));
+    await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-h-slot').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('[data-ctk="2"]').click();
+    await page.locator('#ct-m-slot').click();
+    await page.locator('[data-ctk="5"]').click();
+    await page.locator('[data-ctk="5"]').click();
+    assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
+    await page.locator('#ct-ok-btn').click();
+    await waitSession(page, 's.sessions[0].customEndAt !== null && s.sessions[0].planned === 25');
+    const saved = (await readState(page)).sessions[0];
+    assert.equal(new Date(saved.customEndAt).getHours(), 0);
+    assert.equal(new Date(saved.customEndAt).getMinutes(), 55);
+    assert.equal(saved.alerted, false, '12:55 AM is still in the future at 12:40 AM');
+    assert.deepEqual(errors, []);
+    console.log('PASS 12:30 AM to 12:55 AM is not prematurely marked full/expired at 12:40 AM');
     await context.close();
   }
 
