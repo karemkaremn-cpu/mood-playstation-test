@@ -145,6 +145,9 @@ try {
   await chooseEndPolicy(capped.id, 'stop', true);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await ready();
+  await expand(capped.id);
+  assert.equal(await page.locator('[data-sid="' + capped.id + '"] .ot-mid-group').count(), 0,
+    'end-only policy must remove both overtime pills from the active session card');
   current = await state();
   let saved = current.sessions.find(item => item.id === capped.id);
   assert.equal(saved.overtimePolicy, 'stop-at-end', 'choice must persist across reload');
