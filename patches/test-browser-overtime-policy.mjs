@@ -90,7 +90,16 @@ async function chooseEndPolicy(id, policy, testBack = false) {
     await page.locator('#ot-policy-stop-btn').waitFor({ state: 'visible' });
   }
   await page.locator(policy === 'stop' ? '#ot-policy-stop-btn' : '#ot-policy-include-btn').click();
-  await waitState('s.sessions.find(s => s.id === "' + id + '")?.overtimePolicy === "' + (policy === 'stop' ? 'stop-at-end' : 'include') + '"');
+  try {
+    await waitState('s.sessions.find(s => s.id === "' + id + '")?.overtimePolicy === "' + (policy === 'stop' ? 'stop-at-end' : 'include') + '"');
+  } catch (error) {
+    const snapshot = await state();
+    console.log('DEBUG overtime policy state:', JSON.stringify(snapshot.sessions.find(item => item.id === id)));
+    console.log('DEBUG overtime policy toast:', await page.locator('#toast-msg').textContent().catch(() => 'no toast'));
+    console.log('DEBUG overtime policy body:', (await page.locator('body').innerText()).slice(-1800));
+    console.log('DEBUG overtime policy page errors:', JSON.stringify(errors));
+    throw error;
+  }
 }
 async function finish(id) {
   let details = page.locator('[data-details-for="' + id + '"]');
