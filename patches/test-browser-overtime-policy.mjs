@@ -37,7 +37,7 @@ async function ageSession(id, minutes) {
     const data = JSON.parse(localStorage.getItem(stateKey));
     const session = data.sessions.find(item => item.id === id);
     if (!session || !session.segments?.[0]) throw new Error('Missing session to age');
-    session.segments[0].from = Date.now() - minutes * 60000;
+    session.segments[0].from = Math.floor((Date.now() - minutes * 60000) / 60000) * 60000;
     session.segments[0].to = null;
     session.customEndAt = null;
     localStorage.setItem(stateKey, JSON.stringify(data));
@@ -91,7 +91,7 @@ async function chooseEndPolicy(id, policy, testBack = false) {
   }
   await page.locator(policy === 'stop' ? '#ot-policy-stop-btn' : '#ot-policy-include-btn').click();
   try {
-    await waitState('s.sessions.find(s => s.id === "' + id + '")?.overtimePolicy === "' + (policy === 'stop' ? 'stop-at-end' : 'include') + '"');
+    await waitState('s.sessions.find(s => String(s.id) === "' + id + '")?.overtimePolicy === "' + (policy === 'stop' ? 'stop-at-end' : 'include') + '"');
   } catch (error) {
     const snapshot = await state();
     console.log('DEBUG overtime policy state:', JSON.stringify(snapshot.sessions.find(item => item.id === id)));
