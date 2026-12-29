@@ -155,6 +155,42 @@ try {
     await context.close();
   }
 
+  // A failed local persistence write must not close the modal or claim success.
+  {
+    const { context, page, errors } = await makePage('2026-12-29T16:40:00');
+    const session = await start(page);
+    const before = (await readState(page)).sessions[0];
+    const box = page.locator(`[data-card-tbox="${session.id}:end"]`);
+    await doubleTap(box);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-h-inc').click();
+    await page.evaluate(key => {
+      const original = Storage.prototype.setItem;
+      window.__moodOriginalSetItem = original;
+      Storage.prototype.setItem = function(name, value) {
+        if (name === key) throw new Error('simulated local persistence failure');
+        return original.call(this, name, value);
+      };
+    }, stateKey);
+    await page.locator('#ct-ok-btn').click();
+    await page.getByText('لم يتم حفظ تعديل الوقت؛ لم نعتمد التغيير. حاول مرة أخرى.').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#ct-ok-btn').count(), 1, 'failed save must leave the editor open for retry');
+    const afterFailure = (await readState(page)).sessions[0];
+    assert.equal(afterFailure.customEndAt, before.customEndAt, 'failed save must leave persisted session unchanged');
+    await page.evaluate(() => {
+      if (window.__moodOriginalSetItem) Storage.prototype.setItem = window.__moodOriginalSetItem;
+      delete window.__moodOriginalSetItem;
+    });
+    await page.locator('#ct-ok-btn').click();
+    await waitSession(page, 's.sessions[0].customEndAt !== null');
+    const afterRetry = (await readState(page)).sessions[0];
+    assert.ok(afterRetry.customEndAt);
+    assert.ok(afterRetry.customEndAt > before.segments[0].from);
+    assert.deepEqual(errors, []);
+    console.log('PASS failed time save rolls back and keeps editor open; one retry persists the chosen time');
+    await context.close();
+  }
+
   console.log('All session time gesture and save regression scenarios passed.');
 } finally {
   await browser.close();
