@@ -47,6 +47,7 @@ jobs:
           python3 patches/session-time-gesture-and-save-patch.py
           python3 patches/open-time-prepaid-guard-patch.py
           python3 patches/overtime-policy-patch.py
+          python3 patches/rate-synchronization-patch.py
 
       - name: Preserve existing safe backup export behavior
         run: |
