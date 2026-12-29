@@ -25,5 +25,13 @@ jobs:
           test -f _source/index.html
           echo '=== PRICING FUNCTIONS ==='
           nl -ba _source/index.html | sed -n '3800,4350p'
+          echo '=== GLOBAL RATE CHANGE HANDLER ==='
+          nl -ba _source/index.html | sed -n '4380,4455p'
+          echo '=== SESSION RATE CHANGE HANDLER ==='
+          nl -ba _source/index.html | sed -n '5075,5155p'
+          echo '=== SESSION MODE / RATE CONTROLS ==='
+          nl -ba _source/index.html | sed -n '5980,6070p'
+          echo '=== SETTINGS RATE EDIT HANDLER ==='
+          nl -ba _source/index.html | sed -n '7840,7940p'
           echo '=== ALL PRICING CALL SITES ==='
           grep -nE 'calculateCumulativeHourlyTarget|calculateTimeCost|getCollectionCapForRate|hourlyRate|rate.*change|change.*rate|price.*change|change.*price|data-rate|session.*rate' _source/index.html
