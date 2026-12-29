@@ -32,6 +32,27 @@ jobs:
           nl -ba _inspection/index.html | sed -n '4025,4135p'
           echo '=== PRICING CALL SITES ==='
           grep -nE 'calculateCumulativeHourlyTarget|calculateTimeCost|getCollectionCapForRate' _inspection/index.html
+      - name: Inspect session time, overtime, billing and payment flow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("_inspection/index.html").read_text().splitlines()
+          terms = ("function computeSessionBill", "function getPlannedEndMs", "function getBookedPlayCost", "function calculateTimeCost", "function processSessionCollection", "function getSession", "function renderSessions", "function openSessionTimeDialog", "customEndAt", "overtime", "segments.reduce", "getPaymentsTotal", "invoice")
+          hits = []
+          for i, line in enumerate(source):
+              if any(term in line for term in terms):
+                  hits.append(i)
+          ranges = []
+          for i in hits:
+              a, b = max(0, i-18), min(len(source), i+32)
+              if ranges and a <= ranges[-1][1] + 2:
+                  ranges[-1] = (ranges[-1][0], max(ranges[-1][1], b))
+              else:
+                  ranges.append((a,b))
+          for a,b in ranges:
+              print(f"\\n===== SOURCE LINES {a+1}-{b} =====")
+              for j in range(a,b): print(f"{j+1}: {source[j]}")
+          PY
       - name: Upload extracted source for inspection
         uses: actions/upload-artifact@v4
         with:
