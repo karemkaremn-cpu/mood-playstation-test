@@ -5,8 +5,8 @@ const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playsta
 const stateKey = 'mood_ps_pro_v5_test';
 const browser = await chromium.launch({ headless: true });
 
-async function makePage(isoTime) {
-  const context = await browser.newContext({ serviceWorkers: 'block' });
+async function makePage(isoTime, timezoneId = 'UTC') {
+  const context = await browser.newContext({ serviceWorkers: 'block', timezoneId });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
@@ -159,6 +159,40 @@ try {
     assert.deepEqual(errors, []);
     console.log('PASS open-ended 12:30 AM session accepts and saves 12:55 AM as a 25-minute end time at 8:00 AM');
     await context.close();
+  }
+
+  // Egypt-local reproduction matrix: 12:30 AM start, current time 8:00 AM,
+  // then preserve each selected same-day minute in the 12:31–12:59 AM window.
+  {
+    for (const minute of [31, 43, 45, 56, 59]) {
+      const minuteText = String(minute).padStart(2, '0');
+      const { context, page, errors } = await makePage('2026-12-29T22:30:00.000Z', 'Africa/Cairo');
+      const session = await start(page);
+      await doubleTap(page.locator(`[data-card-plan="${session.id}"]`));
+      await page.locator('#do-ok-btn').waitFor({ state: 'visible' });
+      await page.locator('[data-dur-only="0"]').click();
+      await page.locator('#do-ok-btn').click();
+      await waitSession(page, 's.sessions[0].planned === 0 && s.sessions[0].customEndAt === null');
+      await page.clock.setFixedTime(new Date('2026-12-30T06:00:00.000Z'));
+      await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
+      await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+      await page.locator('#ct-h-slot').click();
+      await page.locator('[data-ctk="1"]').click();
+      await page.locator('[data-ctk="2"]').click();
+      await page.locator('#ct-m-slot').click();
+      await page.locator(`[data-ctk="${minuteText[0]}"]`).click();
+      await page.locator(`[data-ctk="${minuteText[1]}"]`).click();
+      assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
+      await page.locator('#ct-ok-btn').click();
+      await waitSession(page, 's.sessions[0].customEndAt !== null');
+      const saved = (await readState(page)).sessions[0];
+      const expected = Date.parse(`2026-12-29T22:${minuteText}:00.000Z`);
+      assert.equal(saved.customEndAt, expected, `12:${minuteText} AM Cairo must persist the exact selected timestamp`);
+      assert.equal(saved.planned, Math.max(15, minute - 30), 'planned duration must remain internally valid');
+      assert.deepEqual(errors, []);
+      console.log(`PASS Africa/Cairo 12:30 AM → 12:${minuteText} AM at 8:00 AM preserves the exact selected minute`);
+      await context.close();
+    }
   }
 
   // At 12:40 AM, the same 12:55 AM end is still in the future and must not be marked expired.
