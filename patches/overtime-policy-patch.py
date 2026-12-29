@@ -241,23 +241,6 @@ once(
 "clip invoice segment history at selected end time"
 )
 
-once(
-"""              } else {
-                s.planned = 0;
-                s.customEndAt = null;
-              }
-              const nextEnd = getPlannedEndMs(s, now);
-""",
-"""              } else {
-                s.planned = 0;
-                s.customEndAt = null;
-                s.overtimePolicy = 'include';
-              }
-              const nextEnd = getPlannedEndMs(s, now);
-""",
-"clear stale end-only policy when switching to open-ended play"
-)
-
 path.write_text(s, encoding="utf-8")
 print("PASS: legacy sessions retain include-overtime behavior unless the user explicitly chooses a policy.")
 print("PASS: past manual end-time edits ask for end-only or end-plus-overtime.")
