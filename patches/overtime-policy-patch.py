@@ -39,7 +39,7 @@ once(
       }
 """,
 """      function getOvertimeMs(s, now) {
-        if (s && s.overtimePolicy === 'stop-at-end') return 0;
+        if (s && s.overtimePolicy === 'stop-at-end' && getPlannedEndMs(s, now) != null) return 0;
         return getSessionActiveTimeline(s, now).overtimeMs;
       }
 """,
@@ -72,7 +72,7 @@ once(
 """,
 """      function getLiveDisplayedPlayTotal(s, bill) {
         if (!s || !bill) return toNum(bill && bill.playTotal);
-        if (s.overtimePolicy === 'stop-at-end') return toNum(bill.playTotal);
+        if (s.overtimePolicy === 'stop-at-end' && getPlannedEndMs(s, Date.now()) != null) return toNum(bill.playTotal);
         const state = ensureSessionCollectionState(s, Date.now());
         if (!state || state.closedAt) return toNum(bill.playTotal);
         state.displayFloor = Math.max(0, toNum(state.displayFloor), toNum(bill.playTotal));
@@ -239,6 +239,23 @@ once(
             })).filter((seg) => seg.to > seg.from)
 """,
 "clip invoice segment history at selected end time"
+)
+
+once(
+"""              } else {
+                s.planned = 0;
+                s.customEndAt = null;
+              }
+              const nextEnd = getPlannedEndMs(s, now);
+""",
+"""              } else {
+                s.planned = 0;
+                s.customEndAt = null;
+                s.overtimePolicy = 'include';
+              }
+              const nextEnd = getPlannedEndMs(s, now);
+""",
+"clear stale end-only policy when switching to open-ended play"
 )
 
 path.write_text(s, encoding="utf-8")
