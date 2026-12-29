@@ -121,6 +121,32 @@ try {
     await context.close();
   }
 
+  // Exact user reproduction: a session starts at 12:30 AM, the shop clock is
+  // later at 8:00 AM, and its same-day end must accept 12:55 AM (25 minutes).
+  {
+    const { context, page, errors } = await makePage('2026-12-30T00:30:00');
+    const session = await start(page);
+    await page.clock.fastForward(7 * 60 * 60 * 1000 + 30 * 60 * 1000);
+    await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-h-slot').click();
+    await page.locator('[data-ctk="12"]').click();
+    await page.locator('#ct-m-slot').click();
+    await page.locator('[data-ctk="55"]').click();
+    await page.locator('#ct-ok-btn').click();
+    await waitSession(page, 's.sessions[0].customEndAt !== null');
+    const saved = (await readState(page)).sessions[0];
+    const startMs = saved.segments[0].from;
+    assert.equal(new Date(startMs).getHours(), 0, 'start must remain 12:30 AM');
+    assert.equal(new Date(startMs).getMinutes(), 30);
+    assert.equal(new Date(saved.customEndAt).getHours(), 0, 'selected 12:55 AM must remain midnight-hour AM');
+    assert.equal(new Date(saved.customEndAt).getMinutes(), 55);
+    assert.equal(saved.customEndAt - startMs, 25 * 60 * 1000, 'same-day 12:30–12:55 AM must be exactly 25 minutes');
+    assert.deepEqual(errors, []);
+    console.log('PASS exact 12:30 AM to 12:55 AM end-time edit after the clock advances to 8:00 AM');
+    await context.close();
+  }
+
   // Invalid earlier end times are rejected; durations above 12 hours require explicit confirmation.
   {
     const { context, page, errors } = await makePage('2026-12-29T15:00:00');
