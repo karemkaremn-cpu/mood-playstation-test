@@ -32,7 +32,7 @@ try {
 
   const cacheInfo = await page.evaluate(async () => {
     const names = await caches.keys();
-    const target = names.find(name => name === 'mood-playstation-test-pwa-v5');
+    const target = names.find(name => name === 'mood-playstation-test-pwa-v6');
     if (!target) return { names, hasShell: false };
     const cache = await caches.open(target);
     const keys = await cache.keys();
@@ -44,7 +44,7 @@ try {
       urls
     };
   });
-  assert.ok(cacheInfo.names.includes('mood-playstation-test-pwa-v5'), 'test-only v5 service-worker cache must exist');
+  assert.ok(cacheInfo.names.includes('mood-playstation-test-pwa-v6'), 'test-only v6 service-worker cache must exist');
   assert.equal(cacheInfo.hasShell, true, 'app shell must be cached');
   assert.equal(cacheInfo.hasManifest, true, 'manifest must be cached');
   console.log('PASS service worker installs the isolated test cache and precaches app shell + manifest');
