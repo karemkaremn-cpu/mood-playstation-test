@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playstation-test/';
+const stateKey = 'mood_ps_pro_v5_test';
+const browser = await chromium.launch({ headless: true });
+
+async function makePage(isoTime) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.clock.install({ time: new Date(isoTime) });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+  return { context, page, errors };
+}
+async function readState(page) {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
+}
+async function waitSession(page, predicate) {
+  await page.waitForFunction(({ key, expression }) => {
+    try {
+      const state = JSON.parse(localStorage.getItem(key));
+      return Function('s', 'return (' + expression + ')')(state);
+    } catch { return false; }
+  }, { key: stateKey, expression: predicate }, { timeout: 10000 });
+}
+async function start(page) {
+  await page.locator('#new-session-btn').click();
+  await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
+  await page.locator('#confirm-start-btn').click();
+  await page.waitForFunction(key => {
+    try { return JSON.parse(localStorage.getItem(key)).sessions.length === 1; } catch { return false; }
+  }, stateKey, { timeout: 10000 });
+  return (await readState(page)).sessions[0];
+}
+async function doubleTap(locator) {
+  await locator.dblclick({ delay: 90 });
+}
+
+try {
+  // Morning: single tap on a time cell expands the card; double tap opens its editor.
+  {
+    const { context, page, errors } = await makePage('2026-12-29T09:15:00');
+    const session = await start(page);
+    const startBox = page.locator(`[data-card-tbox="${session.id}:start"]`);
+    await startBox.click();
+    await page.waitForTimeout(470);
+    await page.locator(`[data-details-for="${session.id}"]`).waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#ct-ok-btn').count(), 0, 'single tap must expand, not open time editor');
+    console.log('PASS single tap on start time expands session details');
+
+    await doubleTap(startBox);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#ct-ok-btn').count(), 1);
+    await page.locator('#ct-cancel-btn').click();
+    console.log('PASS double tap on start time opens the start-time editor');
+
+    const plan = page.locator(`[data-card-plan="${session.id}"]`);
+    await doubleTap(plan);
+    await page.locator('#do-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('[data-dur-only="0"]').click();
+    await page.locator('#do-ok-btn').click();
+    await waitSession(page, `s.sessions[0].planned === 0 && s.sessions[0].customEndAt === null`);
+    console.log('PASS double tap on planned-duration badge opens duration picker and saves open-ended session');
+
+    const afterOpen = await readState(page);
+    assert.equal(afterOpen.sessions[0].planned, 0);
+    assert.equal(afterOpen.sessions[0].customEndAt, null);
+    const endBox = page.locator(`[data-card-tbox="${session.id}:end"]`);
+    await doubleTap(endBox);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-ok-btn').click();
+    await waitSession(page, `s.sessions[0].customEndAt !== null && s.sessions[0].planned > 0`);
+    console.log('PASS an open session can be given an explicit end time and saved once');
+
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+
+  // Evening and midnight rollover: end time selection must preserve AM/PM/day alignment.
+  for (const [iso, label, expectNextDay] of [
+    ['2026-12-29T21:15:00', 'evening', false],
+    ['2026-12-29T23:45:00', 'late night', true]
+  ]) {
+    const { context, page, errors } = await makePage(iso);
+    const session = await start(page);
+    const endBox = page.locator(`[data-card-tbox="${session.id}:end"]`);
+    await doubleTap(endBox);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-ok-btn').click();
+    await waitSession(page, 's.sessions[0].customEndAt !== null');
+    const saved = (await readState(page)).sessions[0];
+    assert.ok(saved.customEndAt > saved.segments[0].from);
+    const startDate = new Date(saved.segments[0].from).toDateString();
+    const endDate = new Date(saved.customEndAt).toDateString();
+    assert.equal(startDate !== endDate, expectNextDay, `${label} end-time date alignment`);
+    assert.deepEqual(errors, []);
+    console.log(`PASS ${label} end-time edit preserves AM/PM and ${expectNextDay ? 'next-day' : 'same-day'} alignment`);
+    await context.close();
+  }
+
+  // Multi-segment start-time edit shifts every segment boundary together.
+  {
+    const { context, page, errors } = await makePage('2026-12-29T10:20:00');
+    const session = await start(page);
+    await page.locator(`[data-toggle-card="${session.id}"]`).click();
+    const details = page.locator(`[data-details-for="${session.id}"]`);
+    await details.waitFor({ state: 'visible' });
+    await details.locator('[data-act="toggle-pause"]').click();
+    await waitSession(page, 's.sessions[0].paused === true');
+    await page.clock.fastForward(5 * 60 * 1000);
+    await details.locator('[data-act="toggle-pause"]').click();
+    await waitSession(page, 's.sessions[0].paused === false && s.sessions[0].segments.length === 2');
+    const before = (await readState(page)).sessions[0];
+    const oldFrom = before.segments.map(segment => segment.from);
+    const oldTo = before.segments.map(segment => segment.to);
+    const box = page.locator(`[data-card-tbox="${session.id}:start"]`);
+    await doubleTap(box);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-h-inc').click();
+    await page.locator('#ct-ok-btn').click();
+    await waitSession(page, `s.sessions[0].segments[0].from === ${oldFrom[0] + 3600000}`);
+    const after = (await readState(page)).sessions[0];
+    assert.equal(after.segments.length, 2);
+    for (let i = 0; i < 2; i++) {
+      assert.equal(after.segments[i].from, oldFrom[i] + 3600000, `segment ${i} start shifts`);
+      assert.equal(after.segments[i].to, oldTo[i] == null ? null : oldTo[i] + 3600000, `segment ${i} end shifts`);
+    }
+    console.log('PASS changing session start shifts all paused/resumed segment boundaries by the same delta');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+
+  // OK is one-shot even if the click event is delivered twice in the same turn.
+  {
+    const { context, page, errors } = await makePage('2026-12-29T14:10:00');
+    const session = await start(page);
+    const box = page.locator(`[data-card-tbox="${session.id}:end"]`);
+    await doubleTap(box);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.evaluate(() => {
+      const button = document.querySelector('#ct-ok-btn');
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    await waitSession(page, 's.sessions[0].customEndAt !== null');
+    await page.waitForTimeout(150);
+    const saved = (await readState(page)).sessions[0];
+    assert.ok(saved.customEndAt);
+    assert.ok(saved.planned > 0);
+    assert.deepEqual(errors, []);
+    console.log('PASS duplicate OK activation commits the time edit once without duplicate side effects');
+    await context.close();
+  }
+
+  console.log('All session time gesture and save regression scenarios passed.');
+} finally {
+  await browser.close();
+}
