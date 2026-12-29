@@ -121,8 +121,9 @@ try {
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-inc').click();
     await page.locator('#ct-ok-btn').click();
-    await waitSession(page, `s.sessions[0].segments[0].from === ${oldFrom[0] + 3600000}`);
+    await page.waitForTimeout(250);
     const after = (await readState(page)).sessions[0];
+    console.log('DEBUG multi-segment start edit', JSON.stringify({oldFrom, newFrom: after.segments.map(segment => segment.from), oldTo, newTo: after.segments.map(segment => segment.to), toast: await page.locator('#toast-msg').innerText().catch(() => ''), modalOpen: await page.locator('#ct-ok-btn').count()}));
     assert.equal(after.segments.length, 2);
     for (let i = 0; i < 2; i++) {
       assert.equal(after.segments[i].from, oldFrom[i] + 3600000, `segment ${i} start shifts`);
