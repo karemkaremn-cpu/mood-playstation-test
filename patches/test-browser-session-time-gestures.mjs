@@ -119,6 +119,7 @@ try {
     await doubleTap(endBox);
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     await waitSession(page, 's.sessions[0].customEndAt !== null');
     const saved = (await readState(page)).sessions[0];
     assert.ok(saved.customEndAt > saved.segments[0].from);
@@ -154,6 +155,7 @@ try {
     // An open-ended session at 8 AM proposes 9 AM; explicitly preserve AM.
     assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     await waitSession(page, 's.sessions[0].customEndAt !== null');
     const saved = (await readState(page)).sessions[0];
     const startMs = saved.segments[0].from;
@@ -193,6 +195,7 @@ try {
       await page.locator(`[data-ctk="${minuteText[1]}"]`).click();
       assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
       await page.locator('#ct-ok-btn').click();
+      await chooseIncludeIfPrompted(page);
       await waitSession(page, 's.sessions[0].customEndAt !== null');
       const saved = (await readState(page)).sessions[0];
       const expected = Date.parse(`2026-12-29T22:${minuteText}:00.000Z`);
@@ -224,6 +227,7 @@ try {
     await page.locator('[data-ctk="5"]').click();
     assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     await waitSession(page, 's.sessions[0].customEndAt !== null && s.sessions[0].planned === 25');
     const saved = (await readState(page)).sessions[0];
     assert.equal(new Date(saved.customEndAt).getHours(), 0);
@@ -246,6 +250,7 @@ try {
     await page.locator('[data-ctk="2"]').click();
     console.log('DEBUG earlier-end hour selected');
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     console.log('DEBUG earlier-end OK pressed');
     assert.ok((await page.locator('#toast-msg').textContent()).includes('وقت النهاية لا يمكن أن يسبق وقت البداية'), 'earlier end time must show a validation message');
     assert.equal(await page.locator('#ct-ok-btn').count(), 1, 'an end time before the start must not close the editor');
@@ -268,6 +273,7 @@ try {
     await page.locator('#ct-ap-toggle').click();
     console.log('DEBUG 12-hour target selected');
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     console.log('DEBUG 12-hour OK pressed');
     assert.ok((await page.locator('#toast-msg').textContent()).includes('المدة أكبر من 12 ساعة'), 'over-12-hour duration must show a warning');
     assert.ok((await page.locator('#ct-ok-btn').textContent()).includes('تأكيد المدة الطويلة وحفظ'), 'long duration must require explicit confirmation');
@@ -298,6 +304,7 @@ try {
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-inc').click();
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     await waitSession(page, `s.sessions[0].segments[0].from > ${oldFrom[0]}`);
     const after = (await readState(page)).sessions[0];
     const actualDelta = after.segments[0].from - oldFrom[0];
@@ -352,6 +359,7 @@ try {
       };
     }, stateKey);
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     await page.getByText('لم يتم حفظ تعديل الوقت؛ لم نعتمد التغيير. حاول مرة أخرى.').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ct-ok-btn').count(), 1, 'failed save must leave the editor open for retry');
     const afterFailure = (await readState(page)).sessions[0];
@@ -361,6 +369,7 @@ try {
       delete window.__moodOriginalSetItem;
     });
     await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
     await waitSession(page, 's.sessions[0].customEndAt !== null');
     const afterRetry = (await readState(page)).sessions[0];
     assert.ok(afterRetry.customEndAt);
