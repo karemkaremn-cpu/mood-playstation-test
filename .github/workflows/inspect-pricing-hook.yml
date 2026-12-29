@@ -24,6 +24,6 @@ jobs:
           unzip -q 'Mood_PlayStation_CLOSE_DAY_SAVE_FIX_CANDIDATE_v2.zip' -d _source
           test -f _source/index.html
           echo '=== PRICING FUNCTIONS ==='
-          nl -ba _source/index.html | sed -n '4025,4135p'
+          nl -ba _source/index.html | sed -n '3800,4350p'
           echo '=== ALL PRICING CALL SITES ==='
-          grep -nE 'calculateCumulativeHourlyTarget|calculateTimeCost|getCollectionCapForRate' _source/index.html
+          grep -nE 'calculateCumulativeHourlyTarget|calculateTimeCost|getCollectionCapForRate|hourlyRate|rate.*change|change.*rate|price.*change|change.*price|data-rate|session.*rate' _source/index.html
