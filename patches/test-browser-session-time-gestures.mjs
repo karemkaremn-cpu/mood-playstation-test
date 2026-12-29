@@ -51,6 +51,21 @@ try {
     assert.equal(await page.locator('#ct-ok-btn').count(), 0, 'single tap must expand, not open time editor');
     console.log('PASS single tap on start time expands session details');
 
+    await page.locator(`[data-toggle-card="${session.id}"] .chevron-icon`).click();
+    const endBoxSingle = page.locator(`[data-card-tbox="${session.id}:end"]`);
+    await endBoxSingle.click();
+    await page.clock.fastForward(520);
+    await page.locator(`[data-details-for="${session.id}"]`).waitFor({ state: 'visible' });
+    console.log('PASS single tap on end time expands session details');
+
+    await page.locator(`[data-toggle-card="${session.id}"] .chevron-icon`).click();
+    const planSingle = page.locator(`[data-card-plan="${session.id}"]`);
+    await planSingle.click();
+    await page.clock.fastForward(520);
+    await page.locator(`[data-details-for="${session.id}"]`).waitFor({ state: 'visible' });
+    console.log('PASS single tap on planned-duration badge expands session details');
+
+    await page.locator(`[data-toggle-card="${session.id}"] .chevron-icon`).click();
     await doubleTap(startBox);
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ct-ok-btn').count(), 1);
@@ -61,7 +76,11 @@ try {
     await doubleTap(plan);
     await page.locator('#do-ok-btn').waitFor({ state: 'visible' });
     await page.locator('[data-dur-only="0"]').click();
-    await page.locator('#do-ok-btn').click();
+    await page.evaluate(() => {
+      const button = document.querySelector('#do-ok-btn');
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
     await waitSession(page, `s.sessions[0].planned === 0 && s.sessions[0].customEndAt === null`);
     console.log('PASS double tap on planned-duration badge opens duration picker and saves open-ended session');
 
@@ -110,7 +129,7 @@ try {
     await details.waitFor({ state: 'visible' });
     await details.locator('[data-act="toggle-pause"]').click();
     await waitSession(page, 's.sessions[0].paused === true');
-    await page.clock.fastForward(5 * 60 * 1000);
+    await page.clock.fastForward(1000);
     await details.locator('[data-act="toggle-pause"]').click();
     await waitSession(page, 's.sessions[0].paused === false && s.sessions[0].segments.length === 2');
     const before = (await readState(page)).sessions[0];
