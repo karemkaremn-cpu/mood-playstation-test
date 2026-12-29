@@ -39,7 +39,7 @@ helper = """      function toggleSessionCardById(sid) {
           e.preventDefault();
           e.stopPropagation();
           const now = Date.now();
-          if (lastTapAt && now - lastTapAt <= 420) {
+          if (lastTapAt && now - lastTapAt <= 500) {
             clearPending();
             onDoubleAction();
             return;
@@ -50,7 +50,7 @@ helper = """      function toggleSessionCardById(sid) {
             pendingSingleTap = null;
             lastTapAt = 0;
             toggleSessionCardById(sid);
-          }, 380);
+          }, 500);
         });
         el.addEventListener('dblclick', (e) => {
           e.preventDefault();
