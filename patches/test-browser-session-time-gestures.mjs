@@ -140,13 +140,14 @@ try {
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-inc').click();
     await page.locator('#ct-ok-btn').click();
-    await page.waitForTimeout(250);
+    await waitSession(page, `s.sessions[0].segments[0].from > ${oldFrom[0]}`);
     const after = (await readState(page)).sessions[0];
-    console.log('DEBUG multi-segment start edit', JSON.stringify({oldFrom, newFrom: after.segments.map(segment => segment.from), oldTo, newTo: after.segments.map(segment => segment.to), toast: await page.locator('#toast-msg').innerText().catch(() => ''), modalOpen: await page.locator('#ct-ok-btn').count()}));
+    const actualDelta = after.segments[0].from - oldFrom[0];
+    assert.ok(actualDelta >= 59 * 60000 && actualDelta <= 60 * 60000, 'start-time picker must move the timeline forward by approximately one hour at minute precision');
     assert.equal(after.segments.length, 2);
     for (let i = 0; i < 2; i++) {
-      assert.equal(after.segments[i].from, oldFrom[i] + 3600000, `segment ${i} start shifts`);
-      assert.equal(after.segments[i].to, oldTo[i] == null ? null : oldTo[i] + 3600000, `segment ${i} end shifts`);
+      assert.equal(after.segments[i].from, oldFrom[i] + actualDelta, `segment ${i} start shifts by the exact chosen delta`);
+      assert.equal(after.segments[i].to, oldTo[i] == null ? null : oldTo[i] + actualDelta, `segment ${i} end shifts by the exact chosen delta`);
     }
     console.log('PASS changing session start shifts all paused/resumed segment boundaries by the same delta');
     assert.deepEqual(errors, []);
