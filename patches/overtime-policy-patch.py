@@ -91,9 +91,20 @@ helper = """      function askSessionOvertimePolicyChoice() {
               '<button type="button" class="action-btn sm full" id="ot-policy-back-btn">رجوع للتعديل</button>' +
             '</div>';
           openModalBox(2, content, true);
-          $('ot-policy-stop-btn').addEventListener('click', () => { closeModalBox(2); resolve('stop-at-end'); });
-          $('ot-policy-include-btn').addEventListener('click', () => { closeModalBox(2); resolve('include'); });
-          $('ot-policy-back-btn').addEventListener('click', () => { closeModalBox(2); resolve(null); });
+          const modalBox = $('modal-box-2');
+          if (!modalBox) { resolve(null); return; }
+          const onChoice = (event) => {
+            const button = event.target && event.target.closest
+              ? event.target.closest('#ot-policy-stop-btn, #ot-policy-include-btn, #ot-policy-back-btn')
+              : null;
+            if (!button) return;
+            modalBox.removeEventListener('click', onChoice);
+            const choice = button.id === 'ot-policy-stop-btn' ? 'stop-at-end'
+              : button.id === 'ot-policy-include-btn' ? 'include' : null;
+            closeModalBox(2);
+            resolve(choice);
+          };
+          modalBox.addEventListener('click', onChoice);
         });
       }
 
