@@ -8,6 +8,7 @@ const browser = await chromium.launch({ headless: true });
 async function makePage(isoTime) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
+  page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.install({ time: new Date(isoTime) });
@@ -123,12 +124,16 @@ try {
   // Invalid earlier end times are rejected; durations above 12 hours require explicit confirmation.
   {
     const { context, page, errors } = await makePage('2026-12-29T15:00:00');
+    console.log('START invalid earlier-end-time scenario');
     const session = await start(page);
     await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
+    console.log('DEBUG earlier-end modal opened');
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-slot').click();
     await page.locator('[data-ctk="2"]').click();
+    console.log('DEBUG earlier-end hour selected');
     await page.locator('#ct-ok-btn').click();
+    console.log('DEBUG earlier-end OK pressed');
     await page.locator('#toast-msg').toContainText('وقت النهاية لا يمكن أن يسبق وقت البداية');
     assert.equal(await page.locator('#ct-ok-btn').count(), 1, 'an end time before the start must not close the editor');
     assert.equal((await readState(page)).sessions[0].customEndAt, null);
@@ -140,13 +145,17 @@ try {
 
   {
     const { context, page, errors } = await makePage('2026-12-29T08:00:00');
+    console.log('START over-12-hour scenario');
     const session = await start(page);
     await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
+    console.log('DEBUG 12-hour modal opened');
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-slot').click();
     await page.locator('[data-ctk="9"]').click();
     await page.locator('#ct-ap-toggle').click();
+    console.log('DEBUG 12-hour target selected');
     await page.locator('#ct-ok-btn').click();
+    console.log('DEBUG 12-hour OK pressed');
     await page.locator('#toast-msg').toContainText('المدة أكبر من 12 ساعة');
     await page.locator('#ct-ok-btn').toContainText('تأكيد المدة الطويلة وحفظ');
     assert.equal((await readState(page)).sessions[0].customEndAt, null, 'over-12-hour end time must not save before explicit confirmation');
