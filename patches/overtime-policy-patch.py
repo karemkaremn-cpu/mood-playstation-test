@@ -158,15 +158,21 @@ once(
 "persist selected policy and reconcile deferred collection without touching payments"
 )
 
-once(
-"""        const elapsedMs = getElapsedMs(s, now);
+checkout_anchor = "      function renderCheckoutModal() {"
+checkout_pos = s.find(checkout_anchor)
+if checkout_pos < 0:
+    raise SystemExit("renderCheckoutModal anchor not found")
+checkout_tail = s[checkout_pos:]
+checkout_old = """        const elapsedMs = getElapsedMs(s, now);
         const elapsedMins = Math.max(0, Math.floor(elapsedMs / 60000));
-""",
-"""        const elapsedMs = getElapsedMs(s, getSessionBillingTimestamp(s, now));
+"""
+checkout_new = """        const elapsedMs = getElapsedMs(s, getSessionBillingTimestamp(s, now));
         const elapsedMins = Math.max(0, Math.floor(elapsedMs / 60000));
-""",
-"show billable elapsed time in checkout when end-time-only mode is selected"
-)
+"""
+if checkout_tail.count(checkout_old) != 1:
+    raise SystemExit(f"renderCheckoutModal elapsed-time anchor: expected one match, found {checkout_tail.count(checkout_old)}")
+s = s[:checkout_pos] + checkout_tail.replace(checkout_old, checkout_new, 1)
+
 
 once(
 """          const endTs = Date.now();
