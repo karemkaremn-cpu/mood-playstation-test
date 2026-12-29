@@ -120,6 +120,12 @@ try {
   {
     const { context, page, errors } = await pageAt('2026-12-29T11:00:00');
     const session = await start(page, 0);
+    // New-session default is 60 minutes; explicitly switch it to true open-ended mode.
+    await page.locator(`[data-card-plan="${session.id}"]`).dblclick({ delay: 90 });
+    await page.locator('#do-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('[data-dur-only="0"]').click();
+    await page.locator('#do-ok-btn').click();
+    await waitState(page, 's.sessions[0].planned === 0 && s.sessions[0].customEndAt === null');
     let panel = await details(page, session.id);
     await addDrink(page, panel);
     panel = await details(page, session.id);
