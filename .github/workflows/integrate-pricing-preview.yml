@@ -44,6 +44,9 @@ jobs:
           python3 patches/start-session-save-transaction-patch.py
           python3 patches/history-date-safe-delete-patch.py
           python3 patches/protect-invalid-aux-data-patch.py
+          python3 patches/session-time-gesture-and-save-patch.py
+          python3 patches/open-time-prepaid-guard-patch.py
+          python3 patches/overtime-policy-patch.py
 
       - name: Preserve existing safe backup export behavior
         run: |
@@ -104,7 +107,7 @@ jobs:
               new = "${CACHE_PREFIX}v5"
               if old not in source:
                   raise SystemExit(f"Expected original cache marker missing in {path}")
-              path.write_text(source.replace(old, new))
+              path.write_text(source.replace(old, "`${CACHE_PREFIX}v6`"))
               found = True
           if not found:
               raise SystemExit("No service worker file was found.")
@@ -141,7 +144,7 @@ jobs:
           print("PASS central pricing API and all existing callers remain intact.")
           PY
           node --check /tmp/mood-main-check.mjs
-          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v5`;' _site/sw.js
+          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v6`;' _site/sw.js
 
       - name: Run backup and V1.1 pricing tests
         run: |
@@ -175,6 +178,8 @@ jobs:
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-start-session-save-failure.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-history-date-delete.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-preserve-malformed-data.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-session-time-gestures.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-overtime-policy.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-profile-restart.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-edge.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-alert-priority.mjs
