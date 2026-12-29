@@ -126,7 +126,7 @@ try {
   {
     const { context, page, errors } = await makePage('2026-12-30T00:30:00');
     const session = await start(page);
-    await page.clock.fastForward(7 * 60 * 60 * 1000 + 30 * 60 * 1000);
+    await page.clock.setFixedTime(new Date('2026-12-30T08:00:00'));
     await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-slot').click();
