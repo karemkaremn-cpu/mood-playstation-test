@@ -126,6 +126,12 @@ try {
   {
     const { context, page, errors } = await makePage('2026-12-30T00:30:00');
     const session = await start(page);
+    // Match the user's open-ended session: remove the default planned duration first.
+    await doubleTap(page.locator(`[data-card-plan="${session.id}"]`));
+    await page.locator('#do-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('[data-dur-only="0"]').click();
+    await page.locator('#do-ok-btn').click();
+    await waitSession(page, 's.sessions[0].planned === 0 && s.sessions[0].customEndAt === null');
     await page.clock.setFixedTime(new Date('2026-12-30T08:00:00'));
     await doubleTap(page.locator(`[data-card-tbox="${session.id}:end"]`));
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
@@ -136,9 +142,7 @@ try {
     await page.locator('#ct-m-slot').click();
     await page.locator('[data-ctk="5"]').click();
     await page.locator('[data-ctk="5"]').click();
-    // The editor initially proposes a time based on the current clock (8 AM);
-    // explicitly select AM for the requested 12:55 AM end time.
-    await page.locator('#ct-ap-toggle').click();
+    // An open-ended session at 8 AM proposes 9 AM; explicitly preserve AM.
     assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
     await page.locator('#ct-ok-btn').click();
     await waitSession(page, 's.sessions[0].customEndAt !== null');
