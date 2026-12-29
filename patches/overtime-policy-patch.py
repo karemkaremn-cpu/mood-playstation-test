@@ -62,6 +62,20 @@ once(
 )
 
 once(
+"""                    <div class="ot-mid-group ${expired ? 'show' : ''}" data-r="ot-strip">
+                      <div class="ot-mid-pill"><span>إضافي وقت</span><b data-r="ot-time">${formatElapsedClock(getOvertimeMs(s, now))}</b></div>
+                      <div class="ot-mid-pill"><span>إضافي فلوس</span><b data-r="ot-cost">+${fmtNum(getOvertimeCost(s, now))} ج</b></div>
+                    </div>
+""",
+"""${s.overtimePolicy === 'stop-at-end' ? '' : `                    <div class="ot-mid-group ${expired ? 'show' : ''}" data-r="ot-strip">
+                      <div class="ot-mid-pill"><span>إضافي وقت</span><b data-r="ot-time">${formatElapsedClock(getOvertimeMs(s, now))}</b></div>
+                      <div class="ot-mid-pill"><span>إضافي فلوس</span><b data-r="ot-cost">+${fmtNum(getOvertimeCost(s, now))} ج</b></div>
+                    </div>`}
+""",
+"remove both overtime pills from cards when end-only policy is selected"
+)
+
+once(
 """      function getLiveDisplayedPlayTotal(s, bill) {
         if (!s || !bill) return toNum(bill && bill.playTotal);
         const state = ensureSessionCollectionState(s, Date.now());
