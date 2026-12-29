@@ -134,7 +134,7 @@ try {
     console.log('DEBUG earlier-end hour selected');
     await page.locator('#ct-ok-btn').click();
     console.log('DEBUG earlier-end OK pressed');
-    await page.locator('#toast-msg').toContainText('وقت النهاية لا يمكن أن يسبق وقت البداية');
+    assert.ok((await page.locator('#toast-msg').textContent()).includes('وقت النهاية لا يمكن أن يسبق وقت البداية'), 'earlier end time must show a validation message');
     assert.equal(await page.locator('#ct-ok-btn').count(), 1, 'an end time before the start must not close the editor');
     assert.equal((await readState(page)).sessions[0].customEndAt, null);
     await page.locator('#ct-cancel-btn').click();
@@ -156,8 +156,8 @@ try {
     console.log('DEBUG 12-hour target selected');
     await page.locator('#ct-ok-btn').click();
     console.log('DEBUG 12-hour OK pressed');
-    await page.locator('#toast-msg').toContainText('المدة أكبر من 12 ساعة');
-    await page.locator('#ct-ok-btn').toContainText('تأكيد المدة الطويلة وحفظ');
+    assert.ok((await page.locator('#toast-msg').textContent()).includes('المدة أكبر من 12 ساعة'), 'over-12-hour duration must show a warning');
+    assert.ok((await page.locator('#ct-ok-btn').textContent()).includes('تأكيد المدة الطويلة وحفظ'), 'long duration must require explicit confirmation');
     assert.equal((await readState(page)).sessions[0].customEndAt, null, 'over-12-hour end time must not save before explicit confirmation');
     await page.locator('#ct-cancel-btn').click();
     console.log('PASS an end time more than 12 hours after an 8:00 AM start requires explicit confirmation');
