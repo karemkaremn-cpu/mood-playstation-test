@@ -46,7 +46,7 @@ try {
     const session = await start(page);
     const startBox = page.locator(`[data-card-tbox="${session.id}:start"]`);
     await startBox.click();
-    await page.clock.fastForward(500);
+    await page.clock.fastForward(520);
     await page.locator(`[data-details-for="${session.id}"]`).waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ct-ok-btn').count(), 0, 'single tap must expand, not open time editor');
     console.log('PASS single tap on start time expands session details');
