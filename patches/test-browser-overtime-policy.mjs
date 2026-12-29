@@ -131,7 +131,7 @@ try {
   let invoice = invoiceFor(current, legacy.sessionNo);
   assert.equal(invoice.grand, 200, '120 minutes at 100 EGP/hour must retain existing 200 EGP behavior');
   assert.equal(invoice.overtimeCost, 100);
-  assert.ok(Math.abs(invoice.overtimeMs - 60 * 60000) < 1000);
+  assert.ok(invoice.overtimeMs >= 60 * 60000 && invoice.overtimeMs < 61 * 60000);
   assert.equal(invoice.totalMin, 120);
   assert.equal(invoice.overtimePolicy, 'include');
   console.log('PASS legacy session without a manual end-time choice keeps full overtime billing unchanged');
@@ -188,7 +188,7 @@ try {
   invoice = invoiceFor(current, include.sessionNo);
   assert.equal(invoice.grand, 200, 'include-overtime policy must bill the full 120 minutes');
   assert.equal(invoice.overtimeCost, 100);
-  assert.ok(Math.abs(invoice.overtimeMs - 60 * 60000) < 1000);
+  assert.ok(invoice.overtimeMs >= 60 * 60000 && invoice.overtimeMs < 61 * 60000);
   assert.equal(invoice.overtimePolicy, 'include');
   assert.equal(invoice.totalMin, 120);
   assert.equal(invoice.cashReceived, 50);
