@@ -124,7 +124,14 @@ try {
     await addDrink(page, panel);
     panel = await details(page, session.id);
     await panel.locator('[data-act="toggle-paid"]').click();
-    await page.locator('#otp-drinks-btn').waitFor({ state: 'visible' });
+    try {
+      await page.locator('#otp-drinks-btn').waitFor({ state: 'visible', timeout: 2500 });
+    } catch (error) {
+      console.log('DEBUG open-time prepaid state:', JSON.stringify(await state(page)));
+      console.log('DEBUG open-time prepaid visible body:', (await page.locator('body').innerText()).slice(-5000));
+      console.log('DEBUG open-time prepaid modal DOM:', await page.locator('[role="dialog"], .modal, .modal-box, [id*="modal"]').evaluateAll(nodes => nodes.map(n => ({id:n.id, cls:n.className, text:n.innerText?.slice(0,1200)}))));
+      throw error;
+    }
     await page.locator('#otp-no-btn').waitFor({ state: 'visible' });
     await page.locator('#otp-drinks-btn').click();
     await waitState(page, 's.sessions[0].prepaid === true && s.sessions[0].prepaidPlayAmount === 0 && s.sessions[0].prepaidPlayCoverage === 0 && s.sessions[0].prepaidDrinksAmount > 0');
