@@ -61,6 +61,9 @@ jobs:
           grep -nE 'totalCollected|displayFloor|lastTarget|pendingAtFinish|overtimePolicy|getOvertimeMs' _inspection/index.html
           echo '=== CHECKOUT FINAL HISTORY ==='
           nl -ba _inspection/index.html | sed -n '7350,7445p'
+      - name: Inspect full collection ledger implementation
+        run: |
+          nl -ba _inspection/index.html | sed -n '4362,4505p;4550,4578p'
       - name: Upload extracted source for inspection
         uses: actions/upload-artifact@v4
         with:
