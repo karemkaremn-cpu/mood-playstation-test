@@ -107,7 +107,8 @@ jobs:
               new = "${CACHE_PREFIX}v5"
               if old not in source:
                   raise SystemExit(f"Expected original cache marker missing in {path}")
-              path.write_text(source.replace(old, "`${CACHE_PREFIX}v6`"))
+              new = "${CACHE_PREFIX}v6"
+              path.write_text(source.replace(old, new))
               found = True
           if not found:
               raise SystemExit("No service worker file was found.")
