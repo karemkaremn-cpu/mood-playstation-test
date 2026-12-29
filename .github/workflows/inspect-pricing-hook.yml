@@ -34,5 +34,8 @@ jobs:
           echo '=== SESSION RATE EDIT AND SETTINGS SAVE HANDLERS ==='
           nl -ba _source/index.html | sed -n '6050,6105p'
           nl -ba _source/index.html | sed -n '7935,7995p'
+          echo '=== RATE EDIT UI ENTRY POINTS ==='
+          grep -n -B 4 -A 8 'openRateEditDialog' _source/index.html || true
+          grep -n -B 3 -A 5 'toggleSessionDeviceQuick' _source/index.html || true
           echo '=== ALL PRICING CALL SITES ==='
           grep -nE 'calculateCumulativeHourlyTarget|calculateTimeCost|getCollectionCapForRate|hourlyRate|rate.*change|change.*rate|price.*change|change.*price|data-rate|session.*rate' _source/index.html
