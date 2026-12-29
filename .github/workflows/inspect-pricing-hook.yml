@@ -40,5 +40,8 @@ jobs:
           echo '=== SETTINGS RATE TABLE UI AND ENTRY POINT ==='
           nl -ba _source/index.html | sed -n '7800,7960p'
           grep -n -B 5 -A 8 'drawSettingsModal()' _source/index.html | tail -n 120
+          echo '=== SETTINGS BUTTON BINDING ==='
+          grep -n -B 5 -A 8 'openSettingsModal' _source/index.html || true
+          grep -n -B 3 -A 5 'settings' _source/index.html | tail -n 100
           echo '=== ALL PRICING CALL SITES ==='
           grep -nE 'calculateCumulativeHourlyTarget|calculateTimeCost|getCollectionCapForRate|hourlyRate|rate.*change|change.*rate|price.*change|change.*price|data-rate|session.*rate' _source/index.html
