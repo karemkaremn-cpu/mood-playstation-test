@@ -49,18 +49,16 @@ helper = """      function notifySessionExpiredInSystem(placeTitle, endAtMs, sid
 if html.count(anchor) != 1:
     raise SystemExit("Expected one alarm start function; refusing patch")
 html = html.replace(anchor, helper + anchor)
-old_alarm = """        playAlertSound();
-        triggerDeviceVibration([250, 120, 250]);"""
-new_alarm = """        playAlertSound();
-        // OS notifications use Android's notification channel sound while the PWA
+alarm_call = "        playAlertSound();\\n"
+if html.count(alarm_call) != 1:
+    raise SystemExit("Expected one alarm sound call; refusing patch")
+html = html.replace(alarm_call, alarm_call + """        // OS notifications use Android's notification channel sound while the PWA
         // is backgrounded; the in-page audio remains the foreground fallback.
         if (typeof document !== 'undefined' && document.hidden) {
           notifySessionExpiredInSystem(placeTitle, endAtMs, sid);
         }
-        triggerDeviceVibration([250, 120, 250]);"""
-if html.count(old_alarm) != 1:
-    raise SystemExit("Expected one alarm sound/vibration sequence; refusing patch")
-html = html.replace(old_alarm, new_alarm)
+""")
+
 html_path.write_text(html, encoding="utf-8")
 
 sw_paths = [Path("_site/sw.js"), Path("_site/public/sw.js")]
