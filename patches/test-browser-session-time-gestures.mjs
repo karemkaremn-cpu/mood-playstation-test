@@ -67,6 +67,29 @@ async function simulateLegacyLocalStorageAhead(page) {
   });
 }
 
+async function simulateIndexedDbFenceAhead(page) {
+  await page.evaluate(async () => {
+    const localMeta = JSON.parse(localStorage.getItem('mood_ps_storage_meta_v1_test'));
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('mood_ps_persistence_v1_test', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('IndexedDB open failed'));
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('meta', 'readwrite');
+      tx.objectStore('meta').put({
+        writer: 'orphaned-indexeddb-fence',
+        revision: Number(localMeta.revision) + 5,
+        updatedAt: Date.now()
+      }, 'persistence');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('IndexedDB fence write failed'));
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB fence write aborted'));
+    });
+    db.close();
+  });
+}
+
 try {
   // Morning: single tap on a time cell expands the card; double tap opens its editor.
   {
@@ -132,6 +155,22 @@ try {
     assert.equal((await readState(page)).sessions[0].customEndAt, savedEnd,
       'end-time edit must survive a full page reload when localStorage is ahead of IndexedDB');
     console.log('PASS end-time edit merges a legacy localStorage revision and survives reload');
+
+    // Reproduce the opposite split-brain case: the IndexedDB fence is ahead,
+    // while localStorage and the page's loaded business state are unchanged.
+    await simulateIndexedDbFenceAhead(page);
+    await doubleTap(endBox);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-h-inc').click();
+    await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
+    await waitSession(page, `s.sessions[0].customEndAt > ${savedEnd}`);
+    const fenceReconciledEnd = (await readState(page)).sessions[0].customEndAt;
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+    assert.equal((await readState(page)).sessions[0].customEndAt, fenceReconciledEnd,
+      'end-time edit must survive reload when IndexedDB fence is ahead but localStorage base is unchanged');
+    console.log('PASS end-time edit reconciles an ahead IndexedDB fence and survives reload');
 
     assert.deepEqual(errors, []);
     await context.close();
