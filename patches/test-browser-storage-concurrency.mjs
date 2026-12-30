@@ -58,7 +58,10 @@ try {
   const sessionB = state.sessions.find(x => x.unit === 'p2');
   // Different records edited in different tabs must both survive a rebase.
   await saveNote(pageA, sessionA.id, 'ملاحظة النافذة الأولى');
-  await waitState(pageA, "s.sessions.find(x => x.id === '" + sessionA.id + "')?.note === 'ملاحظة النافذة الأولى'");
+  await pageA.waitForTimeout(500);
+  const afterNoteA = await readState(pageA);
+  console.log('DEBUG first note persisted state:', JSON.stringify(afterNoteA.sessions.find(x => x.id === sessionA.id)));
+  assert.equal(afterNoteA.sessions.find(x => x.id === sessionA.id).note, 'ملاحظة النافذة الأولى');
   await saveNote(pageB, sessionB.id, 'ملاحظة النافذة الثانية');
   await waitState(pageA, "s.sessions.find(x => x.id === '" + sessionA.id + "')?.note === 'ملاحظة النافذة الأولى' && s.sessions.find(x => x.id === '" + sessionB.id + "')?.note === 'ملاحظة النافذة الثانية'");
   state = await readState(pageA);
