@@ -25,6 +25,7 @@ try {
   }, null, { timeout: 15000 });
   assert.equal(await page.evaluate(() => Notification.permission), 'granted',
     'browser must grant notification permission for this scenario');
+  console.log('PASS notification permission and service worker are ready');
 
   const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
   await page.locator('#new-session-btn').click();
@@ -34,6 +35,7 @@ try {
     try { return JSON.parse(localStorage.getItem(key)).sessions.length === count + 1; } catch { return false; }
   }, { key: stateKey, count: before.sessions.length }, { timeout: 10000 });
   const session = (await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey)).sessions.at(-1);
+  console.log('PASS test session created');
 
   await page.evaluate(async ({ stateKey, metaKey, dbName, id }) => {
     const data = JSON.parse(localStorage.getItem(stateKey));
@@ -69,6 +71,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
   await page.waitForSelector('#alarm-urgent-banner', { timeout: 5000 });
+  console.log('PASS expired session banner detected while page is hidden');
   await page.waitForFunction(async () => {
     try {
       const reg = await navigator.serviceWorker.ready;
@@ -87,7 +90,6 @@ try {
   assert.deepEqual(errors, [], 'background notification path must not create uncaught runtime errors');
   console.log('PASS hidden PWA expiry dispatches a real service-worker system notification with session details');
   console.log('PASS OS notification is non-silent and requests persistent interaction');
-  await context.close();
 } finally {
   await browser.close();
 }
