@@ -16,19 +16,12 @@ try {
       requestPermission: async () => 'granted'
     };
     if ('serviceWorker' in navigator) {
-      const nativeReady = navigator.serviceWorker.ready;
-      try {
-        Object.defineProperty(navigator.serviceWorker, 'ready', {
-          configurable: true,
-          value: nativeReady.then(registration => {
-            registration.showNotification = (title, options) => {
-              window.__moodSystemNotifications.push({ title, options });
-              return Promise.resolve();
-            };
-            return registration;
-          })
-        });
-      } catch {}
+      navigator.serviceWorker.ready.then(registration => {
+        registration.showNotification = (title, options) => {
+          window.__moodSystemNotifications.push({ title, options });
+          return Promise.resolve();
+        };
+      }).catch(() => {});
     }
   });
   await context.addInitScript(() => {
