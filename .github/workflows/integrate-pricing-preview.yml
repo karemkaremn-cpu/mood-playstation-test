@@ -96,6 +96,9 @@ jobs:
       - name: Apply final rate synchronization after pricing integration
         run: python3 patches/rate-synchronization-patch.py
 
+      - name: Add background session expiry notifications
+        run: python3 patches/background-session-notification-patch.py
+
       - name: Advance service-worker cache
         run: |
           python3 - <<'PY'
@@ -110,7 +113,7 @@ jobs:
               new = "${CACHE_PREFIX}v5"
               if old not in source:
                   raise SystemExit(f"Expected original cache marker missing in {path}")
-              new = "${CACHE_PREFIX}v6"
+              new = "${CACHE_PREFIX}v7"
               path.write_text(source.replace(old, new))
               found = True
           if not found:
@@ -148,7 +151,7 @@ jobs:
           print("PASS central pricing API and all existing callers remain intact.")
           PY
           node --check /tmp/mood-main-check.mjs
-          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v6`;' _site/sw.js
+          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v7`;' _site/sw.js
 
       - name: Run backup and V1.1 pricing tests
         run: |
