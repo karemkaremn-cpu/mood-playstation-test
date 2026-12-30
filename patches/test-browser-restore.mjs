@@ -143,30 +143,32 @@ try {
   await secondTab.waitForTimeout(250);
   await secondTab.locator('#new-session-btn').click();
   await secondTab.locator('#confirm-start-btn').click();
-  await secondTab.waitForTimeout(300);
-  const afterStaleAttempt = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
-  assert.equal(afterStaleAttempt.sessions.length, 1);
-  // A stale tab must retain its uncommitted draft after its save is fenced; close
-  // that draft explicitly before opening settings for the subsequent stale-restore check.
-  const staleDraftCancel = secondTab.locator('#cancel-draft-btn');
-  if (await staleDraftCancel.isVisible().catch(() => false)) await staleDraftCancel.click();
+  await page.waitForFunction(key => {
+    try { return JSON.parse(localStorage.getItem(key)).sessions.length === 2; } catch { return false; }
+  }, stateKey, { timeout: 10000 });
+  const afterMergedAttempt = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
+  assert.equal(afterMergedAttempt.sessions.length, 2);
+  assert.equal(new Set(afterMergedAttempt.sessions.map(item => item.sessionNo)).size, 2);
+  console.log('PASS stale tab safely merges an independent new session without losing the existing session or reusing its serial');
 
+  // The original page is now the stale tab; restore remains strictly fenced even
+  // though ordinary non-overlapping business edits can be merged safely.
   const beforeStaleRestore = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
     [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
-  await openSettings(secondTab);
-  secondTab.once('dialog', dialog => dialog.accept());
-  await secondTab.locator('#mood-backup-file').setInputFiles(alternateFile);
-  await secondTab.waitForFunction(() => document.getElementById('toast-msg')?.textContent.includes('هذه النافذة أصبحت قديمة'), null, { timeout: 10000 });
+  await openSettings(page);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#mood-backup-file').setInputFiles(alternateFile);
+  await page.waitForFunction(() => document.getElementById('toast-msg')?.textContent.includes('هذه النافذة أصبحت قديمة'), null, { timeout: 10000 });
   const afterStaleRestore = await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])),
     [stateKey, inventoryKey, offersKey, metaKey, seqKey]);
   assert.deepEqual(afterStaleRestore, beforeStaleRestore);
-  console.log('PASS Chromium stale second tab is also prevented from restoring over the newer tab');
+  console.log('PASS stale tab is still prevented from restoring a backup over the newer committed state');
 
-  await secondTab.reload({ waitUntil: 'domcontentloaded' });
-  await waitReady(secondTab);
-  const refreshedSecondTab = await secondTab.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
-  assert.equal(refreshedSecondTab.sessions.length, 1);
-  console.log('PASS Chromium stale second tab cannot overwrite the newer session');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitReady(page);
+  const refreshedPage = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
+  assert.equal(refreshedPage.sessions.length, 2);
+  console.log('PASS both independently created sessions survive reload after stale restore is rejected');
 
   await page.evaluate(key => localStorage.setItem(key, '{broken-json'), stateKey);
   await page.reload({ waitUntil: 'domcontentloaded' });
