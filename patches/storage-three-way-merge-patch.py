@@ -33,6 +33,8 @@ merge=r'''      function persistenceDeepEqual(a, b) {
       }
 
       function mergePersistenceValue(base, latest, local, path) {
+        if (path === 'state.nextSessionNumber') return Math.max(1, Number(base) || 1, Number(latest) || 1, Number(local) || 1);
+        if (path === 'state.undo') return null;
         if (persistenceDeepEqual(local, base)) return clone(latest);
         if (persistenceDeepEqual(latest, base)) return clone(local);
         if (persistenceDeepEqual(latest, local)) return clone(latest);
