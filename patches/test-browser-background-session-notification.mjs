@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playstation-test/';
+const baseURL = process.env.TEST_BASE_URL || 'http://localhost:4173/mood-playstation-test/';
 const stateKey = 'mood_ps_pro_v5_test';
 const metaKey = 'mood_ps_storage_meta_v1_test';
 const dbName = 'mood_ps_persistence_v1_test';
