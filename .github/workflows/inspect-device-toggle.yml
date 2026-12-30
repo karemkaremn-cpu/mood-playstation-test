@@ -27,3 +27,8 @@ jobs:
           grep -n -B 8 -A 20 'function queueSave' _source/index.html
           echo '=== DEVICE RATE FUNCTION ==='
           nl -ba _source/index.html | sed -n '5125,5175p'
+          echo '=== SERVICE WORKER NOTIFICATION / PUSH / BACKGROUND HANDLERS ==='
+          grep -n -B 10 -A 24 -E 'notificationclick|push|showNotification|periodicSync|sync|message' _source/sw.js || true
+          echo '=== ALERT PERMISSION AND EXPIRY IMPLEMENTATION ==='
+          nl -ba _source/index.html | sed -n '3888,4055p'
+          grep -n -B 8 -A 16 -E 'requestDeviceAlertPermission|autoScheduleSessionAlarmOnStart|newlyExpiredSessions|startAlarmRingLoop' _source/index.html
