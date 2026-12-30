@@ -1,0 +1,103 @@
+from pathlib import Path
+
+html_path = Path("_site/index.html")
+html = html_path.read_text(encoding="utf-8")
+
+old_permission = """      function requestDeviceAlertPermission() {
+        // Audio/vibration alerts are in-page only. A reliable future OS notification
+        // requires a same-origin Service Worker file and a supported hosted/app runtime.
+        try { ensureAudioUnlocked(); } catch (err) {}
+      }"""
+new_permission = """      function requestDeviceAlertPermission() {
+        // Unlock in-page audio from a real user gesture and request OS notification
+        // permission once. The notification itself is emitted by the active same-origin
+        // service worker when an expiry is detected while the PWA is in the background.
+        try { ensureAudioUnlocked(); } catch (err) {}
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+          }
+        } catch (err) {}
+      }"""
+if html.count(old_permission) != 1:
+    raise SystemExit("Expected one original alert permission function; refusing patch")
+html = html.replace(old_permission, new_permission)
+
+anchor = "      function startAlarmRingLoop(placeTitle, endAtMs, sid) {"
+helper = """      function notifySessionExpiredInSystem(placeTitle, endAtMs, sid) {
+        try {
+          if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+          if (!('serviceWorker' in navigator)) return;
+          const title = 'انتهاء وقت الجلسة';
+          const options = {
+            body: 'انتهى الوقت المحدد لجلسة ' + (placeTitle || 'الجلسة'),
+            icon: new URL('icons/icon-192.png', document.baseURI).href,
+            badge: new URL('icons/icon-192.png', document.baseURI).href,
+            tag: 'mood-session-expired-' + String(sid || endAtMs || Date.now()),
+            renotify: true,
+            requireInteraction: true,
+            vibrate: [250, 120, 250],
+            data: { sessionId: sid || null, endAt: endAtMs || Date.now(), url: location.href }
+          };
+          navigator.serviceWorker.ready
+            .then(registration => registration.showNotification(title, options))
+            .catch(() => {});
+        } catch (err) {}
+      }
+
+"""
+if html.count(anchor) != 1:
+    raise SystemExit("Expected one alarm start function; refusing patch")
+html = html.replace(anchor, helper + anchor)
+old_alarm = """        playAlertSound();
+        triggerDeviceVibration([250, 120, 250]);"""
+new_alarm = """        playAlertSound();
+        // OS notifications use Android's notification channel sound while the PWA
+        // is backgrounded; the in-page audio remains the foreground fallback.
+        if (typeof document !== 'undefined' && document.hidden) {
+          notifySessionExpiredInSystem(placeTitle, endAtMs, sid);
+        }
+        triggerDeviceVibration([250, 120, 250]);"""
+if html.count(old_alarm) != 1:
+    raise SystemExit("Expected one alarm sound/vibration sequence; refusing patch")
+html = html.replace(old_alarm, new_alarm)
+html_path.write_text(html, encoding="utf-8")
+
+sw_paths = [Path("_site/sw.js"), Path("_site/public/sw.js")]
+listener = r'''
+self.addEventListener('notificationclick', (event) => {
+  const payload = event.notification && event.notification.data ? event.notification.data : {};
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = new URL(payload.url || './', self.registration.scope);
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if (typeof client.focus === 'function') {
+        await client.focus();
+        try {
+          client.postMessage({
+            type: 'MOOD_SESSION_EXPIRED',
+            sessionId: payload.sessionId || null,
+            endAt: payload.endAt || null
+          });
+        } catch (err) {}
+        return;
+      }
+    }
+    if (typeof self.clients.openWindow === 'function') await self.clients.openWindow(target.href);
+  })());
+});
+'''
+found = False
+for path in sw_paths:
+    if not path.exists():
+        continue
+    source = path.read_text(encoding="utf-8")
+    if "self.addEventListener('notificationclick'" in source:
+        found = True
+        continue
+    path.write_text(source.rstrip() + "\n\n" + listener, encoding="utf-8")
+    found = True
+if not found:
+    raise SystemExit("No service worker file found; refusing partial notification patch")
+print("PASS background session notification and notification-click handlers integrated.")
