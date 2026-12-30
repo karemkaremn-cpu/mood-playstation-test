@@ -178,13 +178,14 @@ try {
         request.onerror = () => reject(request.error);
       });
       db.close();
-      return { localMeta: localStorage.getItem('mood_ps_storage_meta_v1_test'), fence };
+      return {
+        localMeta: localStorage.getItem('mood_ps_storage_meta_v1_test'),
+        fence,
+        customEndAt: JSON.parse(localStorage.getItem('mood_ps_pro_v5_test')).sessions[0].customEndAt,
+        toast: document.querySelector('#toast-msg')?.textContent || ''
+      };
     });
-    console.log('DEBUG ahead IndexedDB fence edit:', JSON.stringify({
-      customEndAt: JSON.parse(localStorage.getItem('mood_ps_pro_v5_test')).sessions[0].customEndAt,
-      toast: document.querySelector('#toast-msg')?.textContent || '',
-      fenceDebug
-    }));
+    console.log('DEBUG ahead IndexedDB fence edit:', JSON.stringify(fenceDebug));
     await waitSession(page, `s.sessions[0].customEndAt > ${savedEnd}`);
     const fenceReconciledEnd = (await readState(page)).sessions[0].customEndAt;
     await page.reload({ waitUntil: 'domcontentloaded' });
