@@ -45,6 +45,7 @@ jobs:
           python3 patches/history-date-safe-delete-patch.py
           python3 patches/protect-invalid-aux-data-patch.py
           python3 patches/session-time-gesture-and-save-patch.py
+          python3 patches/storage-three-way-merge-patch.py
           python3 patches/open-time-prepaid-guard-patch.py
           python3 patches/overtime-policy-patch.py
 
@@ -197,6 +198,7 @@ jobs:
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-storage-persistent.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-storage-unavailable.mjs
           TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-backup-failure.mjs
+          TEST_BASE_URL=http://127.0.0.1:4173/mood-playstation-test/ node patches/test-browser-storage-concurrency.mjs
 
       - name: Upload integrated and tested preview artifact (not published)
         uses: actions/upload-artifact@v4
