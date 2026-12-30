@@ -49,15 +49,19 @@ helper = """      function notifySessionExpiredInSystem(placeTitle, endAtMs, sid
 if html.count(anchor) != 1:
     raise SystemExit("Expected one alarm start function; refusing patch")
 html = html.replace(anchor, helper + anchor)
+alarm_start = html.index("      function startAlarmRingLoop(placeTitle, endAtMs, sid) {")
+alarm_end = html.index("      function autoScheduleSessionAlarmOnStart", alarm_start)
+alarm_body = html[alarm_start:alarm_end]
 alarm_call = "        playAlertSound();\\n"
-if html.count(alarm_call) != 1:
-    raise SystemExit("Expected one alarm sound call; refusing patch")
-html = html.replace(alarm_call, alarm_call + """        // OS notifications use Android's notification channel sound while the PWA
+if alarm_body.count(alarm_call) != 1:
+    raise SystemExit("Expected one playAlertSound call inside startAlarmRingLoop; refusing patch")
+alarm_body = alarm_body.replace(alarm_call, alarm_call + """        // OS notifications use Android's notification channel sound while the PWA
         // is backgrounded; the in-page audio remains the foreground fallback.
         if (typeof document !== 'undefined' && document.hidden) {
           notifySessionExpiredInSystem(placeTitle, endAtMs, sid);
         }
 """)
+html = html[:alarm_start] + alarm_body + html[alarm_end:]
 
 html_path.write_text(html, encoding="utf-8")
 
