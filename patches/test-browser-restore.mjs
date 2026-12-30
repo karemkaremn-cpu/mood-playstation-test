@@ -283,14 +283,21 @@ try {
   const beforeAbortIdb = await readIndexedMeta(page);
   await page.evaluate(() => {
     window.__originalObjectStorePut = IDBObjectStore.prototype.put;
+    window.__testIdbPutBlocked = false;
     IDBObjectStore.prototype.put = function (value, key) {
-      if (key === 'persistence') throw new Error('Simulated IndexedDB commit failure');
+      if (key === 'persistence') {
+        window.__testIdbPutBlocked = true;
+        throw new Error('Simulated IndexedDB commit failure');
+      }
       return window.__originalObjectStorePut.call(this, value, key);
     };
+    const toast = document.getElementById('toast-msg');
+    if (toast) toast.textContent = '';
   });
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#mood-backup-file').setInputFiles(alternateFile);
-  await page.waitForFunction(() => document.getElementById('toast-msg')?.textContent.includes('تعذر تثبيت الاستعادة'), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__testIdbPutBlocked === true &&
+    document.getElementById('toast-msg')?.textContent.includes('تعذر تثبيت الاستعادة'), null, { timeout: 10000 });
   await page.evaluate(() => {
     IDBObjectStore.prototype.put = window.__originalObjectStorePut;
     delete window.__originalObjectStorePut;
