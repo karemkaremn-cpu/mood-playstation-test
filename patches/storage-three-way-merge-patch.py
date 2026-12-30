@@ -182,9 +182,15 @@ merge=r'''      function persistenceDeepEqual(a, b) {
           if (localMeta.unavailable || (localMeta.present && !localMeta.valid)) {
             return { ok: false, reason: 'conflict' };
           }
-          if (authoritativeMeta && (!authoritativeMeta.valid ||
-              authoritativeMeta.writer !== localMeta.writer || authoritativeMeta.revision !== localMeta.revision)) {
-            return { ok: false, reason: 'conflict' };
+          if (authoritativeMeta) {
+            if (!authoritativeMeta.valid) return { ok: false, reason: 'conflict' };
+            const exactAuthoritativeMatch = authoritativeMeta.writer === localMeta.writer &&
+              authoritativeMeta.revision === localMeta.revision;
+            // A restored or legacy localStorage snapshot can legitimately be ahead
+            // of the IndexedDB fence. validateStorageBase already permits this
+            // one-way upgrade; the merge gate must apply the same rule.
+            const legacyLocalNewer = authoritativeMeta.revision < localMeta.revision;
+            if (!exactAuthoritativeMatch && !legacyLocalNewer) return { ok: false, reason: 'conflict' };
           }
           try {
             const latestStateRaw = window.localStorage.getItem(STORAGE_KEY);
