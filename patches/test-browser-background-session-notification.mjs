@@ -8,7 +8,7 @@ const dbName = 'mood_ps_persistence_v1_test';
 const browser = await chromium.launch({ headless: true });
 
 try {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ permissions: ['notifications'] });
   await context.grantPermissions(['notifications']);
   await context.addInitScript(() => {
     if (sessionStorage.getItem('__mood_force_hidden_for_alarm_test') === 'yes') {
