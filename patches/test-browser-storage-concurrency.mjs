@@ -72,7 +72,7 @@ try {
     toast: await pageB.locator('#toast-msg').textContent().catch(() => ''),
     meta: await pageB.evaluate(() => localStorage.getItem('mood_ps_storage_meta_v1_test'))
   }));
-  await waitState(pageA, "s.sessions.find(x => x.id === '" + sessionA.id + "')?.note === 'ملاحظة النافذة الأولى' && s.sessions.find(x => x.id === '" + sessionB.id + "')?.note === 'ملاحظة النافذة الثانية'");
+  await waitState(pageA, "s.sessions.find(x => String(x.id) === '" + sessionA.id + "')?.note === 'ملاحظة النافذة الأولى' && s.sessions.find(x => String(x.id) === '" + sessionB.id + "')?.note === 'ملاحظة النافذة الثانية'");
   state = await readState(pageA);
   assert.equal(state.sessions.length, 2);
   assert.equal(state.sessions.find(x => x.id === sessionA.id).note, 'ملاحظة النافذة الأولى');
@@ -81,7 +81,7 @@ try {
 
   // Two different edits to the same field must stop the second writer safely.
   await saveNote(pageA, sessionA.id, 'تعديل متعارض من النافذة الأولى');
-  await waitState(pageA, "s.sessions.find(x => x.id === '" + sessionA.id + "')?.note === 'تعديل متعارض من النافذة الأولى'");
+  await waitState(pageA, "s.sessions.find(x => String(x.id) === '" + sessionA.id + "')?.note === 'تعديل متعارض من النافذة الأولى'");
   await saveNote(pageB, sessionA.id, 'تعديل متعارض من النافذة الثانية');
   await pageB.waitForFunction(() => document.body.innerText.includes('تعديل متعارض') || document.body.innerText.includes('لم نعتمد هذا الحفظ'), null, { timeout: 10000 });
   await pageA.waitForTimeout(400);
