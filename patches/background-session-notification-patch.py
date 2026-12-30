@@ -8,11 +8,11 @@ old_permission = """      function requestDeviceAlertPermission() {
         // requires a same-origin Service Worker file and a supported hosted/app runtime.
         try { ensureAudioUnlocked(); } catch (err) {}
       }"""
-new_permission = """      function requestDeviceAlertPermission() {
-        // Unlock in-page audio from a real user gesture and request OS notification
-        // permission once. The notification itself is emitted by the active same-origin
-        // service worker when an expiry is detected while the PWA is in the background.
+new_permission = """      function requestDeviceAlertPermission(fromUserGesture = false) {
+        // Audio may be unlocked on focus, but OS permission prompts must only be
+        // requested from an explicit user gesture (start-session / pointer interaction).
         try { ensureAudioUnlocked(); } catch (err) {}
+        if (!fromUserGesture) return;
         try {
           if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
             Notification.requestPermission().catch(() => {});
@@ -22,6 +22,16 @@ new_permission = """      function requestDeviceAlertPermission() {
 if html.count(old_permission) != 1:
     raise SystemExit("Expected one original alert permission function; refusing patch")
 html = html.replace(old_permission, new_permission)
+
+start_alarm = "      function autoScheduleSessionAlarmOnStart(u, device, startTs, plannedMins) {\\n        requestDeviceAlertPermission();"
+if html.count(start_alarm) != 1:
+    raise SystemExit("Expected one session-start permission request; refusing patch")
+html = html.replace(start_alarm, start_alarm.replace("requestDeviceAlertPermission();", "requestDeviceAlertPermission(true);"))
+
+pointer_listener = "      window.addEventListener('pointerdown', requestDeviceAlertPermission, { passive: true });"
+if html.count(pointer_listener) != 1:
+    raise SystemExit("Expected one pointerdown permission listener; refusing patch")
+html = html.replace(pointer_listener, "      window.addEventListener('pointerdown', () => requestDeviceAlertPermission(true), { passive: true });")
 
 anchor = "      function startAlarmRingLoop(placeTitle, endAtMs, sid) {"
 helper = """      function notifySessionExpiredInSystem(placeTitle, endAtMs, sid) {
