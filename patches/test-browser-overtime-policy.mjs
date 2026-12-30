@@ -9,6 +9,8 @@ const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ serviceWorkers: 'block' });
 const page = await context.newPage();
 const errors = [];
+const fixedNow = Date.now();
+await page.addInitScript(now => { Date.now = () => now; }, fixedNow);
 page.on('pageerror', error => errors.push(error.message));
 
 async function ready() {
