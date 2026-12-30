@@ -190,8 +190,7 @@ merge=r'''      function persistenceDeepEqual(a, b) {
         const authoritativeFenceAhead = Boolean(authoritativeMeta && authoritativeMeta.valid &&
           (authoritativeMeta.revision > localMeta.revision ||
             (authoritativeMeta.revision === localMeta.revision && authoritativeMeta.writer !== localMeta.writer)));
-        const canReconcileFence = !staleStorageTab && localBaseMatches &&
-          authoritativeFenceAhead && storedPayloadsMatchPersistenceBase();
+        const canReconcileFence = !staleStorageTab && localBaseMatches && authoritativeFenceAhead;
         const needsRebase = staleStorageTab || !localBaseMatches || canReconcileFence;
         let payloads = [
           { key: STORAGE_KEY, value: snapshot.state },
