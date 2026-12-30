@@ -28,7 +28,13 @@ jobs:
           echo '=== GLOBAL RATE CHANGE HANDLER ==='
           nl -ba _source/index.html | sed -n '4380,4455p'
           echo '=== DEVICE AND MODE QUICK SWITCH HANDLERS ==='
-          nl -ba _source/index.html | sed -n '5025,5205p'
+          nl -ba _source/index.html | sed -n '5025,5265p'
+          echo '=== ACTUAL QUICK DEVICE MARKUP AND LIVE PRICE ==='
+          grep -n -B 12 -A 22 'data-quick-dev' _source/index.html
+          grep -n -B 15 -A 22 'data-r="live-total"' _source/index.html
+          echo '=== RENDER AND DOUBLE-TAP HELPERS ==='
+          grep -n -B 8 -A 24 'function bindDoubleTapToggle' _source/index.html || true
+          grep -n -B 8 -A 24 'function renderSessions' _source/index.html || true
           echo '=== SESSION MODE / RATE CONTROLS ==='
           nl -ba _source/index.html | sed -n '5980,6070p'
           echo '=== SESSION RATE EDIT AND SETTINGS SAVE HANDLERS ==='
