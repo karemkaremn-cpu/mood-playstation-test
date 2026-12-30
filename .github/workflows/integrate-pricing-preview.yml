@@ -47,7 +47,6 @@ jobs:
           python3 patches/session-time-gesture-and-save-patch.py
           python3 patches/open-time-prepaid-guard-patch.py
           python3 patches/overtime-policy-patch.py
-          python3 patches/rate-synchronization-patch.py
 
       - name: Preserve existing safe backup export behavior
         run: |
@@ -93,6 +92,9 @@ jobs:
 
       - name: Integrate Pricing Engine V1.1
         run: python3 patches/integrate-pricing-v1-1.py
+
+      - name: Apply final rate synchronization after pricing integration
+        run: python3 patches/rate-synchronization-patch.py
 
       - name: Advance service-worker cache
         run: |
