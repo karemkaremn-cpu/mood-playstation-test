@@ -164,6 +164,27 @@ try {
     await page.locator('#ct-h-inc').click();
     await page.locator('#ct-ok-btn').click();
     await chooseIncludeIfPrompted(page);
+    await page.waitForTimeout(500);
+    const fenceDebug = await page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('mood_ps_persistence_v1_test', 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const fence = await new Promise((resolve, reject) => {
+        const tx = db.transaction('meta', 'readonly');
+        const request = tx.objectStore('meta').get('persistence');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      return { localMeta: localStorage.getItem('mood_ps_storage_meta_v1_test'), fence };
+    });
+    console.log('DEBUG ahead IndexedDB fence edit:', JSON.stringify({
+      customEndAt: JSON.parse(localStorage.getItem('mood_ps_pro_v5_test')).sessions[0].customEndAt,
+      toast: document.querySelector('#toast-msg')?.textContent || '',
+      fenceDebug
+    }));
     await waitSession(page, `s.sessions[0].customEndAt > ${savedEnd}`);
     const fenceReconciledEnd = (await readState(page)).sessions[0].customEndAt;
     await page.reload({ waitUntil: 'domcontentloaded' });
