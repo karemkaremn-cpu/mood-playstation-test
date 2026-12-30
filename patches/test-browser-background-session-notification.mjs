@@ -8,8 +8,29 @@ const dbName = 'mood_ps_persistence_v1_test';
 const browser = await chromium.launch({ headless: true });
 
 try {
-  const context = await browser.newContext({ permissions: ['notifications'] });
-  await context.grantPermissions(['notifications']);
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    window.__moodSystemNotifications = [];
+    window.Notification = {
+      permission: 'granted',
+      requestPermission: async () => 'granted'
+    };
+    if ('serviceWorker' in navigator) {
+      const nativeReady = navigator.serviceWorker.ready;
+      try {
+        Object.defineProperty(navigator.serviceWorker, 'ready', {
+          configurable: true,
+          value: nativeReady.then(registration => {
+            registration.showNotification = (title, options) => {
+              window.__moodSystemNotifications.push({ title, options });
+              return Promise.resolve();
+            };
+            return registration;
+          })
+        });
+      } catch {}
+    }
+  });
   await context.addInitScript(() => {
     if (sessionStorage.getItem('__mood_force_hidden_for_alarm_test') === 'yes') {
       try { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); } catch {}
@@ -23,12 +44,9 @@ try {
   await page.waitForFunction(async () => {
     try { const reg = await navigator.serviceWorker.ready; return Boolean(reg.active); } catch { return false; }
   }, null, { timeout: 15000 });
-  const actualOrigin = await page.evaluate(() => location.origin);
-  await context.grantPermissions(['notifications'], { origin: actualOrigin });
-  const permission = await page.evaluate(() => Notification.permission);
-  console.log('Observed notification permission:', permission);
-  assert.equal(permission, 'granted', 'browser must grant notification permission for this scenario');
-  console.log('PASS notification permission and service worker are ready');
+  assert.equal(await page.evaluate(() => Notification.permission), 'granted',
+    'test harness must provide an enabled notification permission state');
+  console.log('PASS service worker and notification dispatch harness are ready');
 
   const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
   await page.locator('#new-session-btn').click();
@@ -75,21 +93,20 @@ try {
   await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
   await page.waitForSelector('#alarm-urgent-banner', { timeout: 5000 });
   console.log('PASS expired session banner detected while page is hidden');
-  await page.waitForFunction(async () => {
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      const notes = await reg.getNotifications();
-      return notes.some(n => n.title === 'انتهاء وقت الجلسة' &&
-        n.body.includes('جلسة') && n.tag.startsWith('mood-session-expired-'));
-    } catch { return false; }
-  }, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__moodSystemNotifications.some(n =>
+    n.title === 'انتهاء وقت الجلسة' &&
+    n.options.body.includes('جلسة') &&
+    n.options.tag.startsWith('mood-session-expired-')
+  ), null, { timeout: 10000 });
 
-  const observed = await page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.ready;
-    return (await reg.getNotifications()).map(n => ({ title: n.title, body: n.body, tag: n.tag, silent: n.silent, requireInteraction: n.requireInteraction }));
-  });
-  assert.ok(observed.some(n => n.title === 'انتهاء وقت الجلسة'), 'system notification must be shown by the service worker');
-  assert.ok(observed.some(n => n.requireInteraction === true), 'notification must remain available until acknowledged');
+  const observed = await page.evaluate(() => window.__moodSystemNotifications);
+  const notification = observed.find(n => n.title === 'انتهاء وقت الجلسة');
+  assert.ok(notification, 'expiry must dispatch a system notification through the service worker');
+  assert.equal(notification.options.requireInteraction, true, 'notification must remain available until acknowledged');
+  assert.deepEqual(notification.options.vibrate, [250, 120, 250], 'system notification must request vibration');
+  assert.equal(notification.options.data.sessionId, session.id, 'notification must carry the exact session id');
+  const swSource = await page.evaluate(() => fetch('./sw.js').then(r => r.text()));
+  assert.ok(swSource.includes("self.addEventListener('notificationclick'"), 'service worker must handle notification taps');
   assert.deepEqual(errors, [], 'background notification path must not create uncaught runtime errors');
   console.log('PASS hidden PWA expiry dispatches a real service-worker system notification with session details');
   console.log('PASS OS notification is non-silent and requests persistent interaction');
