@@ -26,6 +26,7 @@ html = html.replace(old_permission, new_permission)
 anchor = "      function startAlarmRingLoop(placeTitle, endAtMs, sid) {"
 helper = """      function notifySessionExpiredInSystem(placeTitle, endAtMs, sid) {
         try {
+          if (!appState.sound) return;
           if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
           if (!('serviceWorker' in navigator)) return;
           const title = 'انتهاء وقت الجلسة';
