@@ -9,7 +9,7 @@ const browser = await chromium.launch({ headless: true });
 
 try {
   const context = await browser.newContext();
-  await context.grantPermissions(['notifications'], { origin: new URL(baseURL).origin });
+  await context.grantPermissions(['notifications']);
   await context.addInitScript(() => {
     if (sessionStorage.getItem('__mood_force_hidden_for_alarm_test') === 'yes') {
       try { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); } catch {}
@@ -23,8 +23,9 @@ try {
   await page.waitForFunction(async () => {
     try { const reg = await navigator.serviceWorker.ready; return Boolean(reg.active); } catch { return false; }
   }, null, { timeout: 15000 });
-  assert.equal(await page.evaluate(() => Notification.permission), 'granted',
-    'browser must grant notification permission for this scenario');
+  const permission = await page.evaluate(() => Notification.permission);
+  console.log('Observed notification permission:', permission);
+  assert.equal(permission, 'granted', 'browser must grant notification permission for this scenario');
   console.log('PASS notification permission and service worker are ready');
 
   const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
