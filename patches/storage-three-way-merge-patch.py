@@ -169,9 +169,30 @@ merge=r'''      function persistenceDeepEqual(a, b) {
         mergedState.nextSessionNumber = Math.max(next, Number(mergedState.nextSessionNumber) || 1);
       }
 
+      function storedPayloadsMatchPersistenceBase() {
+        try {
+          const stateRaw = window.localStorage.getItem(STORAGE_KEY);
+          const inventoryRaw = window.localStorage.getItem(INV_KEY);
+          const offersRaw = window.localStorage.getItem(OFFERS_KEY);
+          if (stateRaw == null) return false;
+          return persistenceDeepEqual(JSON.parse(stateRaw), persistenceBaseBundle.state) &&
+            persistenceDeepEqual(inventoryRaw == null ? [] : JSON.parse(inventoryRaw), persistenceBaseBundle.inventory) &&
+            persistenceDeepEqual(offersRaw == null ? [] : JSON.parse(offersRaw), persistenceBaseBundle.offers);
+        } catch (err) { return false; }
+      }
+
       function writeSnapshotWithSafeMerge(snapshot, authoritativeMeta) {
         const localMeta = readLocalStorageMeta();
-        const needsRebase = staleStorageTab || !storageMetaMatchesBase(localMeta);
+        const localBaseMatches = storageMetaMatchesBase(localMeta);
+        // IndexedDB stores only a revision fence, not the business payload. If its
+        // fence is ahead while localStorage still exactly matches this tab's loaded
+        // base, reconcile above that fence instead of permanently rejecting edits.
+        const authoritativeFenceAhead = Boolean(authoritativeMeta && authoritativeMeta.valid &&
+          (authoritativeMeta.revision > localMeta.revision ||
+            (authoritativeMeta.revision === localMeta.revision && authoritativeMeta.writer !== localMeta.writer)));
+        const canReconcileFence = !staleStorageTab && localBaseMatches &&
+          authoritativeFenceAhead && storedPayloadsMatchPersistenceBase();
+        const needsRebase = staleStorageTab || !localBaseMatches || canReconcileFence;
         let payloads = [
           { key: STORAGE_KEY, value: snapshot.state },
           { key: INV_KEY, value: snapshot.inventory },
@@ -190,7 +211,9 @@ merge=r'''      function persistenceDeepEqual(a, b) {
             // of the IndexedDB fence. validateStorageBase already permits this
             // one-way upgrade; the merge gate must apply the same rule.
             const legacyLocalNewer = authoritativeMeta.revision < localMeta.revision;
-            if (!exactAuthoritativeMatch && !legacyLocalNewer) return { ok: false, reason: 'conflict' };
+            if (!exactAuthoritativeMatch && !legacyLocalNewer && !canReconcileFence) {
+              return { ok: false, reason: 'conflict' };
+            }
           }
           try {
             const latestStateRaw = window.localStorage.getItem(STORAGE_KEY);
@@ -225,7 +248,7 @@ merge=r'''      function persistenceDeepEqual(a, b) {
             return { ok: false, reason: 'merge-conflict' };
           }
         }
-        const result = writeStoragePayloads(payloads, authoritativeMeta, true);
+        const result = writeStoragePayloads(payloads, authoritativeMeta, true, canReconcileFence);
         if (result && result.ok) {
           const committed = mergedBundle || {
             state: JSON.parse(snapshot.state), inventory: JSON.parse(snapshot.inventory), offers: JSON.parse(snapshot.offers)
@@ -255,6 +278,25 @@ new="""                result = await runWithPersistenceLock((authoritativeMeta)
                 );"""
 if s.count(old)!=1: raise SystemExit('Expected one save queue storage write block')
 s=s.replace(old,new,1)
+
+
+# A higher IndexedDB fence can be reconciled only when localStorage is still
+# byte-for-byte equivalent to the state this tab loaded. Keep the fence monotonic.
+signature_old = "      function writeStoragePayloads(payloads, authoritativeMeta, preserveBackups) {"
+signature_new = "      function writeStoragePayloads(payloads, authoritativeMeta, preserveBackups, allowFenceReconcile = false) {"
+if s.count(signature_old) != 1:
+    raise SystemExit("Expected one writeStoragePayloads signature")
+s = s.replace(signature_old, signature_new, 1)
+validation_old = "          const validation = validateStorageBase(authoritativeMeta);"
+validation_new = "          const validation = validateStorageBase(allowFenceReconcile ? null : authoritativeMeta);"
+if s.count(validation_old) != 1:
+    raise SystemExit("Expected one writeStoragePayloads validation call")
+s = s.replace(validation_old, validation_new, 1)
+revision_old = "          const nextRevision = localStorageRevision + 1;"
+revision_new = "          const nextRevision = Math.max(localStorageRevision, allowFenceReconcile ? (Number(authoritativeMeta && authoritativeMeta.revision) || 0) : 0) + 1;"
+if s.count(revision_old) != 1:
+    raise SystemExit("Expected one writeStoragePayloads revision calculation")
+s = s.replace(revision_old, revision_new, 1)
 
 p.write_text(s)
 print('Applied safe three-way storage merge patch.')
