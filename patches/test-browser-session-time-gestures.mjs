@@ -165,8 +165,8 @@ try {
     await page.locator('[data-ctk="1"]').click();
     await page.locator('[data-ctk="1"]').click();
     await page.locator('#ct-m-slot').click();
-    await page.locator('[data-ctk="1"]').click();
-    await page.locator('[data-ctk="5"]').click();
+    await page.locator('[data-ctk="2"]').click();
+    await page.locator('[data-ctk="0"]').click();
     await page.locator('#ct-ok-btn').click();
     await chooseIncludeIfPrompted(page);
     await page.waitForTimeout(500);
