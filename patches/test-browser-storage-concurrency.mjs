@@ -81,6 +81,10 @@ try {
   assert.equal(state.sessions.find(x => x.id === sessionB.id).note, 'ملاحظة النافذة الثانية');
   console.log('PASS non-overlapping edits to separate sessions are merged and persisted');
 
+  // Refresh tab B so the target record exists in its UI, then keep that baseline stale during the conflicting edit.
+  await pageB.reload({ waitUntil: 'domcontentloaded' });
+  await pageB.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+
   // Two different edits to the same field must stop the second writer safely.
   await saveNote(pageA, sessionA.id, 'تعديل متعارض من النافذة الأولى');
   await waitState(pageA, "s.sessions.find(x => String(x.id) === '" + sessionA.id + "')?.note === 'تعديل متعارض من النافذة الأولى'");
