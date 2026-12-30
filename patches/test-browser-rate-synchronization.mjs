@@ -62,7 +62,7 @@ try {
     const before = await amount(page, session.id);
     assert.equal(before, 50, '30 minutes at 100 EGP/hour should display 50 EGP');
     await page.locator('[data-quick-dev="' + session.id + '"]').dblclick({ delay: 90 });
-    await waitState(page, 's.sessions.some(x => String(x.id) === ""+session.id+"" && x.device === "PS4" && x.segments.every(g => g.rate === 70))');
+    await waitState(page, 's.sessions.some(x => String(x.id) === "' + session.id + '" && x.device === "PS4" && x.segments.every(g => g.rate === 70))');
     const afterSwitch = await state(page);
     const updated = afterSwitch.sessions.find(x => x.id === session.id);
     assert.equal(updated.segments.length, 1, 'device change must not leave a stale-rate historical segment');
@@ -76,7 +76,7 @@ try {
 
     // Toggle back through the same rendered control and prove the visible total returns to 50.
     await page.locator('[data-quick-dev="' + session.id + '"]').dblclick({ delay: 90 });
-    await waitState(page, 's.sessions.some(x => String(x.id) === ""+session.id+"" && x.device === "PS5" && x.segments.every(g => g.rate === 100))');
+    await waitState(page, 's.sessions.some(x => String(x.id) === "' + session.id + '" && x.device === "PS5" && x.segments.every(g => g.rate === 100))');
     const returnedState = await state(page);
     const returned = returnedState.sessions.find(x => x.id === session.id);
     assert.equal(returned.segments[0].from, originalStart, 'returning to PS5 must preserve original elapsed-time start');
