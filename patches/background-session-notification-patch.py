@@ -52,15 +52,17 @@ html = html.replace(anchor, helper + anchor)
 alarm_start = html.index("      function startAlarmRingLoop(placeTitle, endAtMs, sid) {")
 alarm_end = html.index("      function autoScheduleSessionAlarmOnStart", alarm_start)
 alarm_body = html[alarm_start:alarm_end]
-alarm_call = "        showUrgentAlarmBanner(placeTitle, endAtMs, sid, true);\\n"
-if alarm_body.count(alarm_call) != 1:
-    raise SystemExit("Expected one alarm banner call inside startAlarmRingLoop; refusing patch")
-alarm_body = alarm_body.replace(alarm_call, """        // OS notifications use Android's notification channel sound while the PWA
-        // is backgrounded; the in-page audio remains the foreground fallback.
+closing = alarm_body.rfind("      }")
+if closing < 0:
+    raise SystemExit("Could not locate startAlarmRingLoop closing brace; refusing patch")
+if "notifySessionExpiredInSystem(placeTitle, endAtMs, sid);" in alarm_body:
+    pass
+else:
+    alarm_body = alarm_body[:closing] + """        // OS notification is emitted only when the PWA is backgrounded.
         if (typeof document !== 'undefined' && document.hidden) {
           notifySessionExpiredInSystem(placeTitle, endAtMs, sid);
         }
-""" + alarm_call)
+""" + alarm_body[closing:]
 html = html[:alarm_start] + alarm_body + html[alarm_end:]
 
 html_path.write_text(html, encoding="utf-8")
