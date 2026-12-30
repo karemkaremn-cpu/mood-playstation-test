@@ -161,7 +161,12 @@ try {
     await simulateIndexedDbFenceAhead(page);
     await doubleTap(endBox);
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
-    await page.locator('#ct-h-inc').click();
+    await page.locator('#ct-h-slot').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('#ct-m-slot').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('[data-ctk="5"]').click();
     await page.locator('#ct-ok-btn').click();
     await chooseIncludeIfPrompted(page);
     await page.waitForTimeout(500);
