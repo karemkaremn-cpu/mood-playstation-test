@@ -63,6 +63,15 @@ try {
   console.log('DEBUG first note persisted state:', JSON.stringify(afterNoteA.sessions.find(x => x.id === sessionA.id)));
   assert.equal(afterNoteA.sessions.find(x => x.id === sessionA.id).note, 'ملاحظة النافذة الأولى');
   await saveNote(pageB, sessionB.id, 'ملاحظة النافذة الثانية');
+  await pageA.waitForTimeout(700);
+  const debugA = await readState(pageA);
+  const debugB = await readState(pageB);
+  console.log('DEBUG after second-tab note save:', JSON.stringify({
+    a: debugA.sessions.map(x => ({ id: x.id, unit: x.unit, note: x.note })),
+    b: debugB.sessions.map(x => ({ id: x.id, unit: x.unit, note: x.note })),
+    toast: await pageB.locator('#toast-msg').textContent().catch(() => ''),
+    meta: await pageB.evaluate(() => localStorage.getItem('mood_ps_storage_meta_v1_test'))
+  }));
   await waitState(pageA, "s.sessions.find(x => x.id === '" + sessionA.id + "')?.note === 'ملاحظة النافذة الأولى' && s.sessions.find(x => x.id === '" + sessionB.id + "')?.note === 'ملاحظة النافذة الثانية'");
   state = await readState(pageA);
   assert.equal(state.sessions.length, 2);
