@@ -32,8 +32,10 @@ async function startOn(page, unitId) {
   return (await readState(page)).sessions.find(x => x.unit === unitId);
 }
 async function saveNote(page, sessionId, note) {
-  await page.locator('[data-toggle-card="' + sessionId + '"]').click();
   const details = page.locator('[data-details-for="' + sessionId + '"]');
+  if (!(await details.isVisible().catch(() => false))) {
+    await page.locator('[data-toggle-card="' + sessionId + '"]').click();
+  }
   await details.waitFor({ state: 'visible' });
   await details.locator('[data-act="open-note"]').click();
   await page.locator('#sn-textarea').waitFor({ state: 'visible' });
