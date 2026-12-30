@@ -23,6 +23,8 @@ try {
   await page.waitForFunction(async () => {
     try { const reg = await navigator.serviceWorker.ready; return Boolean(reg.active); } catch { return false; }
   }, null, { timeout: 15000 });
+  const actualOrigin = await page.evaluate(() => location.origin);
+  await context.grantPermissions(['notifications'], { origin: actualOrigin });
   const permission = await page.evaluate(() => Notification.permission);
   console.log('Observed notification permission:', permission);
   assert.equal(permission, 'granted', 'browser must grant notification permission for this scenario');
