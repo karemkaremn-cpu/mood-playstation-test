@@ -213,6 +213,7 @@ merge=r'''      function persistenceDeepEqual(a, b) {
             localStorageBaseWriter = localMeta.writer;
             staleStorageTab = false;
           } catch (err) {
+            console.warn('[Mood storage merge rejected]', err && err.message);
             staleStorageTab = true;
             showToast('⚠️ يوجد تعديل متعارض على نفس البيانات أو تعذر التحقق من النسخة الأحدث. لم نعتمد هذا الحفظ؛ بيانات النسخة الأحدث محفوظة.');
             return { ok: false, reason: 'merge-conflict' };
