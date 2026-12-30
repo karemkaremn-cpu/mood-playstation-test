@@ -48,6 +48,25 @@ async function chooseIncludeIfPrompted(page) {
   } catch {}
 }
 
+async function simulateLegacyLocalStorageAhead(page) {
+  await page.evaluate(() => {
+    const key = 'mood_ps_storage_meta_v1_test';
+    const oldValue = localStorage.getItem(key);
+    const current = JSON.parse(oldValue);
+    const next = {
+      ...current,
+      writer: 'legacy-local-storage-writer',
+      revision: Number(current.revision) + 1,
+      updatedAt: Date.now()
+    };
+    const newValue = JSON.stringify(next);
+    localStorage.setItem(key, newValue);
+    window.dispatchEvent(new StorageEvent('storage', {
+      key, oldValue, newValue, storageArea: localStorage, url: location.href
+    }));
+  });
+}
+
 try {
   // Morning: single tap on a time cell expands the card; double tap opens its editor.
   {
@@ -96,13 +115,23 @@ try {
     const afterOpen = await readState(page);
     assert.equal(afterOpen.sessions[0].planned, 0);
     assert.equal(afterOpen.sessions[0].customEndAt, null);
+    // Simulate a restored legacy localStorage snapshot whose revision is one
+    // ahead of the IndexedDB fence. The edit must merge and persist, not be rejected.
+    await simulateLegacyLocalStorageAhead(page);
     const endBox = page.locator(`[data-card-tbox="${session.id}:end"]`);
     await doubleTap(endBox);
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-h-inc').click();
     await page.locator('#ct-ok-btn').click();
     await chooseIncludeIfPrompted(page);
     await waitSession(page, `s.sessions[0].customEndAt !== null && s.sessions[0].planned > 0`);
-    console.log('PASS an open session can be given an explicit end time and saved once');
+    const savedEnd = (await readState(page)).sessions[0].customEndAt;
+    assert.ok(savedEnd > session.segments[0].from);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+    assert.equal((await readState(page)).sessions[0].customEndAt, savedEnd,
+      'end-time edit must survive a full page reload when localStorage is ahead of IndexedDB');
+    console.log('PASS end-time edit merges a legacy localStorage revision and survives reload');
 
     assert.deepEqual(errors, []);
     await context.close();
