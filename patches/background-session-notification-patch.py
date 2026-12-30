@@ -23,10 +23,15 @@ if html.count(old_permission) != 1:
     raise SystemExit("Expected one original alert permission function; refusing patch")
 html = html.replace(old_permission, new_permission)
 
-start_alarm = "      function autoScheduleSessionAlarmOnStart(u, device, startTs, plannedMins) {\\n        requestDeviceAlertPermission();"
-if html.count(start_alarm) != 1:
+alarm_schedule_start = html.index("function autoScheduleSessionAlarmOnStart")
+alarm_schedule_end = html.index("function floorTo5", alarm_schedule_start)
+alarm_schedule_body = html[alarm_schedule_start:alarm_schedule_end]
+if alarm_schedule_body.count("requestDeviceAlertPermission();") != 1:
     raise SystemExit("Expected one session-start permission request; refusing patch")
-html = html.replace(start_alarm, start_alarm.replace("requestDeviceAlertPermission();", "requestDeviceAlertPermission(true);"))
+alarm_schedule_body = alarm_schedule_body.replace(
+    "requestDeviceAlertPermission();", "requestDeviceAlertPermission(true);", 1
+)
+html = html[:alarm_schedule_start] + alarm_schedule_body + html[alarm_schedule_end:]
 
 pointer_listener = "      window.addEventListener('pointerdown', requestDeviceAlertPermission, { passive: true });"
 if html.count(pointer_listener) != 1:
