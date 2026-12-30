@@ -55,18 +55,34 @@ try {
     assert.equal(session.device, 'PS5');
     assert.equal(session.segments[0].rate, 100);
     const originalStart = session.segments[0].from;
+    const generalRatesBefore = JSON.stringify((await state(page)).rates);
+    const historyBefore = JSON.stringify((await state(page)).history || []);
+    const paymentsBefore = JSON.stringify(session.payments || []);
     await page.clock.fastForward(30 * 60000);
     const before = await amount(page, session.id);
     assert.equal(before, 50, '30 minutes at 100 EGP/hour should display 50 EGP');
     await page.locator('[data-quick-dev="' + session.id + '"]').dblclick({ delay: 90 });
-    await waitState(page, 's.sessions[0].device === "PS4" && s.sessions[0].segments.every(x => x.rate === 70)');
-    const updated = (await state(page)).sessions[0];
+    await waitState(page, 's.sessions.some(x => String(x.id) === ""+session.id+"" && x.device === "PS4" && x.segments.every(g => g.rate === 70))');
+    const afterSwitch = await state(page);
+    const updated = afterSwitch.sessions.find(x => x.id === session.id);
     assert.equal(updated.segments.length, 1, 'device change must not leave a stale-rate historical segment');
     assert.equal(updated.segments[0].from, originalStart, 'the original elapsed-time start must remain unchanged');
     assert.equal(updated.segments[0].rate, 70);
     const after = await amount(page, session.id);
-    assert.equal(after, 35, '30 elapsed minutes must be recalculated at 70 EGP/hour');
-    assert.deepEqual(updated.payments || [], session.payments || [], 'existing payment ledger must remain intact');
+    assert.equal(after, 35, '30 elapsed minutes must be recalculated at 70 EGP/hour in the visible session total');
+    assert.equal(JSON.stringify(updated.payments || []), paymentsBefore, 'existing payment ledger must remain intact');
+    assert.equal(JSON.stringify(afterSwitch.rates), generalRatesBefore, 'the general category rate table must not change');
+    assert.equal(JSON.stringify(afterSwitch.history || []), historyBefore, 'closed invoices/history must remain untouched');
+
+    // Toggle back through the same rendered control and prove the visible total returns to 50.
+    await page.locator('[data-quick-dev="' + session.id + '"]').dblclick({ delay: 90 });
+    await waitState(page, 's.sessions.some(x => String(x.id) === ""+session.id+"" && x.device === "PS5" && x.segments.every(g => g.rate === 100))');
+    const returnedState = await state(page);
+    const returned = returnedState.sessions.find(x => x.id === session.id);
+    assert.equal(returned.segments[0].from, originalStart, 'returning to PS5 must preserve original elapsed-time start');
+    assert.equal(await amount(page, session.id), 50, 'visible session total must return to 50 EGP at 100 EGP/hour');
+    assert.equal(JSON.stringify(returnedState.rates), generalRatesBefore, 'general category rate table remains unchanged after round trip');
+    assert.equal(JSON.stringify(returned.payments || []), paymentsBefore, 'payments remain unchanged after round trip');
     assert.deepEqual(errors, []);
     console.log('PASS PS5→PS4: original elapsed minutes and live total are recalculated at the new hourly rate.');
     await context.close();
