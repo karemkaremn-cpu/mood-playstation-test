@@ -37,7 +37,7 @@ async function saveNote(page, sessionId, note) {
     await page.locator('[data-toggle-card="' + sessionId + '"]').click();
   }
   await details.waitFor({ state: 'visible' });
-  await details.locator('[data-act="open-note"]').click();
+  await details.locator('[data-act="open-note"]').first().click();
   await page.locator('#sn-textarea').waitFor({ state: 'visible' });
   await page.locator('#sn-textarea').fill(note);
   await page.locator('#sn-save-btn').click();
