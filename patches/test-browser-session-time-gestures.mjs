@@ -474,6 +474,59 @@ try {
     await context.close();
   }
 
+  // Exact shop reproduction: establish 11:25, change it to 11:19, inspect toast,
+  // persisted payload and IndexedDB fence, then verify the value after a full reload.
+  {
+    const { context, page, errors } = await makePage('2026-12-30T08:25:00.000Z', 'Africa/Cairo');
+    const session = await start(page);
+    const expectedInitial = Date.parse('2026-12-30T09:25:00.000Z');
+    const initial = (await readState(page)).sessions[0];
+    assert.equal(initial.customEndAt, expectedInitial,
+      'the test must begin with the exact 11:25 AM end time reported by the shop');
+
+    const endBox = page.locator(`[data-card-tbox="${session.id}:end"]`);
+    await doubleTap(endBox);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-h-slot').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('#ct-m-slot').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('[data-ctk="9"]').click();
+    assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
+    await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
+    await page.waitForTimeout(700);
+
+    const immediate = await page.evaluate(key => ({
+      state: JSON.parse(localStorage.getItem(key)),
+      meta: localStorage.getItem('mood_ps_storage_meta_v1_test'),
+      toast: document.querySelector('#toast-msg')?.textContent || ''
+    }), stateKey);
+    const immediateSession = immediate.state.sessions.find(x => String(x.id) === String(session.id));
+    const expectedFinal = Date.parse('2026-12-30T09:19:00.000Z');
+    console.log('DIAGNOSTIC exact 11:25 -> 11:19:', JSON.stringify({
+      toast: immediate.toast,
+      customEndAt: immediateSession?.customEndAt,
+      planned: immediateSession?.planned,
+      meta: immediate.meta
+    }));
+    assert.equal(immediateSession.customEndAt, expectedFinal,
+      '11:19 AM must be committed in localStorage, not just shown in the editor');
+    assert.equal(immediateSession.planned, 54,
+      '11:25 to 11:19 edit from a 10:25 start must persist a 54-minute planned duration');
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+    const afterReload = (await readState(page)).sessions.find(x => String(x.id) === String(session.id));
+    assert.equal(afterReload.customEndAt, expectedFinal,
+      'the exact 11:19 AM edit must survive a full app reload');
+    assert.equal(afterReload.planned, 54);
+    assert.deepEqual(errors, []);
+    console.log('PASS exact shop reproduction 11:25 AM -> 11:19 AM persists and survives reload');
+    await context.close();
+  }
+
   console.log('All session time gesture and save regression scenarios passed.');
 } finally {
   await browser.close();
