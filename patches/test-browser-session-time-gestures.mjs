@@ -480,11 +480,23 @@ try {
     const { context, page, errors } = await makePage('2026-12-30T08:25:00.000Z', 'Africa/Cairo');
     const session = await start(page);
     const expectedInitial = Date.parse('2026-12-30T09:25:00.000Z');
-    const initial = (await readState(page)).sessions[0];
-    assert.equal(initial.customEndAt, expectedInitial,
-      'the test must begin with the exact 11:25 AM end time reported by the shop');
-
     const endBox = page.locator(`[data-card-tbox="${session.id}:end"]`);
+
+    // New sessions are open-ended. First set the exact reported starting value,
+    // 11:25 AM, then reproduce the user's edit to 11:19 AM.
+    await doubleTap(endBox);
+    await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
+    await page.locator('#ct-h-slot').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('[data-ctk="1"]').click();
+    await page.locator('#ct-m-slot').click();
+    await page.locator('[data-ctk="2"]').click();
+    await page.locator('[data-ctk="5"]').click();
+    assert.equal((await page.locator('#ct-ap-toggle').textContent()).trim(), 'AM');
+    await page.locator('#ct-ok-btn').click();
+    await chooseIncludeIfPrompted(page);
+    await waitSession(page, `s.sessions[0].customEndAt === ${expectedInitial}`);
+
     await doubleTap(endBox);
     await page.locator('#ct-ok-btn').waitFor({ state: 'visible' });
     await page.locator('#ct-h-slot').click();
