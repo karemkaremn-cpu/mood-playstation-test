@@ -94,31 +94,31 @@ rep("""      function toggleSessionCardById(sid) {
         expandedSessionId = expandedSessionId === sid ? null : sid;
 """, "last active on card tap")
 
-rep("""              <article class="session-card \${expired ? 'is-expired' : ''} \${s.paused ? 'is-paused' : ''} \${expanded ? 'is-expanded' : ''}" data-sid="\${s.id}">
-""", """              <article class="session-card \${expired ? 'is-expired' : ''} \${s.paused ? 'is-paused' : ''} \${expanded ? 'is-expanded' : ''} \${lastActiveSessionId === s.id ? 'is-last-active' : ''}" data-sid="\${s.id}">
+rep("""              <article class="session-card ${expired ? 'is-expired' : ''} ${s.paused ? 'is-paused' : ''} ${expanded ? 'is-expanded' : ''}" data-sid="${s.id}">
+""", """              <article class="session-card ${expired ? 'is-expired' : ''} ${s.paused ? 'is-paused' : ''} ${expanded ? 'is-expanded' : ''} ${lastActiveSessionId === s.id ? 'is-last-active' : ''}" data-sid="${s.id}">
 """, "selected card class")
 
 rep("""                    <div class="quick-actions">
-                      <button type="button" class="mini-action drink" data-quick-drink="\${s.id}">+ مشروب</button>
+                      <button type="button" class="mini-action drink" data-quick-drink="${s.id}">+ مشروب</button>
                     </div>
 """, "", "remove compact add-drink button")
 
 old = """                  <div class="timers-grid">
-                    \${renderCardTimerBox(s, 'start', s.segments[0].from, endAt)}
-                    \${renderCardTimerBox(s, 'end', s.segments[0].from, endAt)}
-                    <div class="timer-box elapsed-t"><label>الوقت</label><b data-r="elapsed">\${formatElapsedClock(getElapsedMs(s, now))}</b></div>
-                    <div class="timer-box rem-t \${expired ? 'is-ended' : ''}" data-r="rem-box"><label data-r="rem-lbl">\${expired ? 'انتهى الوقت' : 'المتبقي'}</label><b data-r="rem">\${endAt ? (expired ? '00:00' : formatElapsedClock(endAt - now)) : '∞'}</b></div>
+                    ${renderCardTimerBox(s, 'start', s.segments[0].from, endAt)}
+                    ${renderCardTimerBox(s, 'end', s.segments[0].from, endAt)}
+                    <div class="timer-box elapsed-t"><label>الوقت</label><b data-r="elapsed">${formatElapsedClock(getElapsedMs(s, now))}</b></div>
+                    <div class="timer-box rem-t ${expired ? 'is-ended' : ''}" data-r="rem-box"><label data-r="rem-lbl">${expired ? 'انتهى الوقت' : 'المتبقي'}</label><b data-r="rem">${endAt ? (expired ? '00:00' : formatElapsedClock(endAt - now)) : '∞'}</b></div>
                   </div>
 """
 new = """                  <div class="timers-grid">
-                    \${renderCardTimerBox(s, 'start', s.segments[0].from, endAt)}
-                    \${renderCardTimerBox(s, 'end', s.segments[0].from, endAt)}
-                    <div class="timer-box elapsed-t"><label>الوقت</label><b data-r="elapsed">\${formatElapsedClock(getElapsedMs(s, now))}</b></div>
-                    <div class="timer-box rem-t \${expired ? 'is-ended' : ''}" data-r="rem-box"><label data-r="rem-lbl">\${expired ? 'انتهى الوقت' : 'المتبقي'}</label><b data-r="rem">\${endAt ? (expired ? '00:00' : formatElapsedClock(endAt - now)) : '∞'}</b></div>
+                    ${renderCardTimerBox(s, 'start', s.segments[0].from, endAt)}
+                    ${renderCardTimerBox(s, 'end', s.segments[0].from, endAt)}
+                    <div class="timer-box elapsed-t"><label>الوقت</label><b data-r="elapsed">${formatElapsedClock(getElapsedMs(s, now))}</b></div>
+                    <div class="timer-box rem-t ${expired ? 'is-ended' : ''}" data-r="rem-box"><label data-r="rem-lbl">${expired ? 'انتهى الوقت' : 'المتبقي'}</label><b data-r="rem">${endAt ? (expired ? '00:00' : formatElapsedClock(endAt - now)) : '∞'}</b></div>
                   </div>
                   <div class="quarter-progress-row" aria-label="تقدم الربع الحالي">
-                    <div class="quarter-progress-pill elapsed-quarter"><span>المنقضي</span><b data-r="quarter-elapsed">\${formatElapsedClock(getCurrentQuarterProgress(s, now).elapsedMs)}</b></div>
-                    <div class="quarter-progress-pill remaining-quarter"><span>المتبقي</span><b data-r="quarter-remaining">\${formatElapsedClock(getCurrentQuarterProgress(s, now).remainingMs)}</b></div>
+                    <div class="quarter-progress-pill elapsed-quarter"><span>المنقضي</span><b data-r="quarter-elapsed">${formatElapsedClock(getCurrentQuarterProgress(s, now).elapsedMs)}</b></div>
+                    <div class="quarter-progress-pill remaining-quarter"><span>المتبقي</span><b data-r="quarter-remaining">${formatElapsedClock(getCurrentQuarterProgress(s, now).remainingMs)}</b></div>
                   </div>
 """
 rep(old, new, "quarter progress UI")
