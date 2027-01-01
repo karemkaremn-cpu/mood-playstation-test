@@ -99,6 +99,7 @@ jobs:
           python3 patches/overtime-policy-patch.py
           python3 patches/rate-synchronization-patch.py
           python3 patches/background-session-notification-patch.py
+          python3 patches/session-card-ui-patch.py
           node --check _site/src/storage/browser-repository.js
           node --check _site/src/storage/validate-state.js
           python3 - <<'PY'
