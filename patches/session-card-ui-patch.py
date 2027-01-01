@@ -145,19 +145,18 @@ rep("""          badgeEl.addEventListener('click', (e) => {
             openPlaceSwitchModal(toNum(badgeEl.getAttribute('data-quick-place')));
 """, "last active on place tap")
 
-rep("""          const sid = toNum(devEl.getAttribute('data-quick-dev'));
-          bindDoubleTapToggle(devEl, () => toggleSessionDeviceQuick(sid), 'اضغط مرتين لتبديل PS5 / PS4');
-""", """          const sid = toNum(devEl.getAttribute('data-quick-dev'));
-          devEl.addEventListener('click', () => { lastActiveSessionId = sid; devEl.closest('.session-card')?.classList.add('is-last-active'); }, { once: true });
-          bindDoubleTapToggle(devEl, () => toggleSessionDeviceQuick(sid), 'اضغط مرتين لتبديل PS5 / PS4');
-""", "last active on device tap")
-
-rep("""          const sid = toNum(modeEl.getAttribute('data-quick-mode'));
-          bindDoubleTapToggle(modeEl, () => {
-""", """          const sid = toNum(modeEl.getAttribute('data-quick-mode'));
-          modeEl.addEventListener('click', () => { lastActiveSessionId = sid; modeEl.closest('.session-card')?.classList.add('is-last-active'); }, { once: true });
-          bindDoubleTapToggle(modeEl, () => {
-""", "last active on mode tap")
+rep("""        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (e.detail >= 2) return;
+""", """        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const card = el.closest('.session-card');
+          if (card) {
+            lastActiveSessionId = toNum(card.getAttribute('data-sid'));
+            card.classList.add('is-last-active');
+          }
+          if (e.detail >= 2) return;
+""", "last active on device and mode toggles")
 
 rep("""          if (q('elapsed')) q('elapsed').textContent = formatElapsedClock(getElapsedMs(s, now));
 
