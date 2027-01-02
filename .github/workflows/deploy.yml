@@ -54,7 +54,7 @@ jobs:
                   source = path.read_text()
                   if "${CACHE_PREFIX}v3" not in source:
                       raise SystemExit(f"Expected cache version marker missing in {name}")
-                  path.write_text(source.replace("${CACHE_PREFIX}v3", "${CACHE_PREFIX}v7"))
+                  path.write_text(source.replace("${CACHE_PREFIX}v3", "${CACHE_PREFIX}v8"))
           path = Path("_site/index.html")
           source = path.read_text()
           needle = "if (!await saveStateNow()) throw new Error('تعذر تأكيد حفظ آخر التعديلات؛ لم يتم إنشاء النسخة.');"
@@ -119,7 +119,7 @@ jobs:
           node patches/test-backup-export.mjs
           node patches/test-pricing-engine-v1-1.mjs
           rm _site/package.json
-          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v7`;' _site/sw.js
+          grep -Fq 'const CACHE_NAME = `${CACHE_PREFIX}v8`;' _site/sw.js
 
       - name: Run Chromium browser recovery tests
         run: |
