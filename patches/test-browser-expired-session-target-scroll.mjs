@@ -44,6 +44,13 @@ try {
     const data = JSON.parse(localStorage.getItem(stateKey));
     const s = data.sessions.find(item => String(item.id) === String(id));
     const now = Date.now();
+    // Keep the other cards older so sorting still leaves the expired target last.
+    for (const other of data.sessions) {
+      if (String(other.id) !== String(id) && other.segments?.[0]) {
+        other.segments[0].from = now - 600000;
+        other.segments[0].to = null;
+      }
+    }
     s.planned = 1; s.customEndAt = null; s.alerted = false; s.paused = false;
     s.segments[0].from = now - 180000; s.segments[0].to = null;
     localStorage.setItem(stateKey, JSON.stringify(data));
