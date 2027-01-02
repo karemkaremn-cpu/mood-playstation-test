@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/mood-playstation-test/';
+const stateKey = 'mood_ps_pro_v5_test';
+const metaKey = 'mood_ps_storage_meta_v1_test';
+const dbName = 'mood_ps_persistence_v1_test';
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ serviceWorkers: 'block' });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+
+try {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+  const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
+  await page.locator('#new-session-btn').click();
+  await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
+  await page.locator('#confirm-start-btn').click();
+  await page.waitForFunction(({ key, count }) => {
+    try { return JSON.parse(localStorage.getItem(key)).sessions.length === count + 1; } catch { return false; }
+  }, { key: stateKey, count: before.sessions.length }, { timeout: 10000 });
+  const state = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
+  const session = state.sessions.find(s => !before.sessions.some(old => String(old.id) === String(s.id)));
+  assert.ok(session, 'new test session exists');
+
+  await page.evaluate(async ({ stateKey, metaKey, dbName, id }) => {
+    const data = JSON.parse(localStorage.getItem(stateKey));
+    const s = data.sessions.find(item => String(item.id) === String(id));
+    const now = Date.now();
+    s.planned = 1; s.customEndAt = null; s.alerted = false; s.paused = false;
+    s.segments[0].from = now - 180000; s.segments[0].to = null;
+    localStorage.setItem(stateKey, JSON.stringify(data));
+    const meta = JSON.parse(localStorage.getItem(metaKey));
+    const next = { ...meta, revision: Number(meta.revision) + 1, updatedAt: now };
+    localStorage.setItem(metaKey, JSON.stringify(next));
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open(dbName, 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('meta', 'readwrite');
+      tx.objectStore('meta').put(next, 'persistence');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB fence update aborted'));
+    });
+    db.close();
+    window.scrollTo(0, 0);
+  }, { stateKey, metaKey, dbName, id: session.id });
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
+  await page.waitForSelector('#alarm-urgent-banner', { timeout: 5000 });
+  const target = page.locator('[data-toggle-card="' + String(session.id) + '"]');
+  await target.waitFor({ state: 'visible', timeout: 5000 });
+  await page.waitForFunction(id => {
+    const el = document.querySelector('[data-toggle-card="' + String(id) + '"]');
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= window.innerHeight;
+  }, session.id, { timeout: 5000 });
+  const result = await page.evaluate(id => {
+    const banner = document.getElementById('alarm-urgent-banner');
+    const card = document.querySelector('[data-toggle-card="' + String(id) + '"]');
+    return {
+      bannerPosition: banner ? getComputedStyle(banner).position : null,
+      cardTop: card ? card.getBoundingClientRect().top : null,
+      scrollY: window.scrollY,
+      highlighted: Boolean(card && card.classList.contains('is-expired'))
+    };
+  }, session.id);
+  assert.equal(result.bannerPosition, 'fixed', 'red banner must remain fixed at the top');
+  assert.ok(result.cardTop >= 0, 'expired session card must be in the visible viewport');
+  assert.equal(result.highlighted, true, 'expired card must receive red highlight');
+  assert.deepEqual(errors, []);
+  console.log('PASS urgent banner remains fixed while the exact expired session card is brought into view and highlighted.');
+} finally {
+  await context.close();
+  await browser.close();
+}
