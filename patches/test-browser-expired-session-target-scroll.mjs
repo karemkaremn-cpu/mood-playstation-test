@@ -54,29 +54,35 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
   await page.waitForSelector('#alarm-urgent-banner', { timeout: 5000 });
-  const target = page.locator('[data-toggle-card="' + String(session.id) + '"]');
-  await target.waitFor({ state: 'visible', timeout: 5000 });
+  const card = page.locator('.session-card').filter({ has: page.locator('[data-toggle-card="' + String(session.id) + '"]') });
+  await card.waitFor({ state: 'visible', timeout: 5000 });
   await page.waitForFunction(id => {
-    const el = document.querySelector('[data-toggle-card="' + String(id) + '"]');
+    const header = Array.from(document.querySelectorAll('[data-toggle-card]'))
+      .find(el => String(el.getAttribute('data-toggle-card')) === String(id));
+    const el = header && header.closest('.session-card');
     if (!el) return false;
     const r = el.getBoundingClientRect();
-    return r.top >= 0 && r.bottom <= window.innerHeight;
+    return r.top >= 0 && r.bottom <= window.innerHeight && Math.abs((r.top + r.bottom) / 2 - window.innerHeight / 2) < 100;
   }, session.id, { timeout: 5000 });
   const result = await page.evaluate(id => {
     const banner = document.getElementById('alarm-urgent-banner');
-    const card = document.querySelector('[data-toggle-card="' + String(id) + '"]');
+    const header = Array.from(document.querySelectorAll('[data-toggle-card]'))
+      .find(el => String(el.getAttribute('data-toggle-card')) === String(id));
+    const card = header && header.closest('.session-card');
+    const rect = card && card.getBoundingClientRect();
     return {
       bannerPosition: banner ? getComputedStyle(banner).position : null,
-      cardTop: card ? card.getBoundingClientRect().top : null,
-      scrollY: window.scrollY,
+      cardTop: rect ? rect.top : null,
+      cardBottom: rect ? rect.bottom : null,
+      cardClass: card ? card.className : null,
       highlighted: Boolean(card && card.classList.contains('is-expired'))
     };
   }, session.id);
   assert.equal(result.bannerPosition, 'fixed', 'red banner must remain fixed at the top');
-  assert.ok(result.cardTop >= 0, 'expired session card must be in the visible viewport');
-  assert.equal(result.highlighted, true, 'expired card must receive red highlight');
+  assert.ok(result.cardTop >= 0 && result.cardBottom <= await page.evaluate(() => innerHeight), 'whole expired card must be visible');
+  assert.equal(result.highlighted, true, 'outer expired session card must receive red glow');
   assert.deepEqual(errors, []);
-  console.log('PASS urgent banner remains fixed while the exact expired session card is brought into view and highlighted.');
+  console.log('PASS banner stays fixed; whole expired session card is centered in viewport and receives the red glow.');
 } finally {
   await context.close();
   await browser.close();
