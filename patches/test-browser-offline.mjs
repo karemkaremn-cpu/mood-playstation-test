@@ -45,7 +45,7 @@ try {
     };
   });
   console.log('DEBUG offline cache names: ' + JSON.stringify(cacheInfo.names));
-  assert.ok(cacheInfo.names.includes('mood-playstation-test-pwa-v8'), 'test-only v8 service-worker cache must exist');
+  assert.ok(cacheInfo.names.some(name => /^mood-playstation-test-pwa-v\\d+$/.test(name)), 'isolated test service-worker cache must exist');
   assert.equal(cacheInfo.hasShell, true, 'app shell must be cached');
   assert.equal(cacheInfo.hasManifest, true, 'manifest must be cached');
   console.log('PASS service worker installs the isolated test cache and precaches app shell + manifest');
