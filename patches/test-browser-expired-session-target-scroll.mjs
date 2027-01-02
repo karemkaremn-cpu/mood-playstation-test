@@ -27,9 +27,13 @@ try {
       try { return JSON.parse(localStorage.getItem(key)).sessions.length === count; } catch { return false; }
     }, { key: stateKey, count: expectedCount }, { timeout: 10000 });
     state = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
-    session = state.sessions[state.sessions.length - 1];
   }
-  assert.ok(session, 'last test session exists');
+  const lastRenderedId = await page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll('#sessions-list .session-card'));
+    return cards.length ? cards[cards.length - 1].getAttribute('data-sid') : null;
+  });
+  session = state.sessions.find(s => String(s.id) === String(lastRenderedId));
+  assert.ok(session, 'last rendered test session exists');
   const targetInitiallyBelowFold = await page.evaluate(id => {
     const card = document.querySelector('.session-card[data-sid="' + String(id) + '"]');
     return Boolean(card && card.getBoundingClientRect().top > innerHeight);
