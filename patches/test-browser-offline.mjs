@@ -44,6 +44,7 @@ try {
       urls
     };
   });
+  console.log('DEBUG offline cache names: ' + JSON.stringify(cacheInfo.names));
   assert.ok(cacheInfo.names.includes('mood-playstation-test-pwa-v8'), 'test-only v8 service-worker cache must exist');
   assert.equal(cacheInfo.hasShell, true, 'app shell must be cached');
   assert.equal(cacheInfo.hasManifest, true, 'manifest must be cached');
