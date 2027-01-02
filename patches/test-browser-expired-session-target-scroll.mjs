@@ -15,15 +15,26 @@ try {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__MOOD_STORAGE_READY__ === true, null, { timeout: 15000 });
   const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
-  await page.locator('#new-session-btn').click();
-  await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
-  await page.locator('#confirm-start-btn').click();
-  await page.waitForFunction(({ key, count }) => {
-    try { return JSON.parse(localStorage.getItem(key)).sessions.length === count + 1; } catch { return false; }
-  }, { key: stateKey, count: before.sessions.length }, { timeout: 10000 });
-  const state = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
-  const session = state.sessions.find(s => !before.sessions.some(old => String(old.id) === String(s.id)));
-  assert.ok(session, 'new test session exists');
+  // Create several cards so the target is genuinely below the initial viewport.
+  let state;
+  let session;
+  for (let i = 0; i < 6; i++) {
+    const expectedCount = before.sessions.length + i + 1;
+    await page.locator('#new-session-btn').click();
+    await page.locator('#confirm-start-btn').waitFor({ state: 'visible' });
+    await page.locator('#confirm-start-btn').click();
+    await page.waitForFunction(({ key, count }) => {
+      try { return JSON.parse(localStorage.getItem(key)).sessions.length === count; } catch { return false; }
+    }, { key: stateKey, count: expectedCount }, { timeout: 10000 });
+    state = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), stateKey);
+    session = state.sessions[state.sessions.length - 1];
+  }
+  assert.ok(session, 'last test session exists');
+  const targetInitiallyBelowFold = await page.evaluate(id => {
+    const card = document.querySelector('.session-card[data-sid="' + String(id) + '"]');
+    return Boolean(card && card.getBoundingClientRect().top > innerHeight);
+  }, session.id);
+  assert.equal(targetInitiallyBelowFold, true, 'target session must start below the viewport to prove automatic scrolling');
 
   await page.evaluate(async ({ stateKey, metaKey, dbName, id }) => {
     const data = JSON.parse(localStorage.getItem(stateKey));
