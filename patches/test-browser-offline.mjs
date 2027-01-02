@@ -32,7 +32,7 @@ try {
 
   const cacheInfo = await page.evaluate(async () => {
     const names = await caches.keys();
-    const target = names.find(name => name === 'mood-playstation-test-pwa-v8');
+    const target = names.find(name => name.startsWith('mood-playstation-test-pwa-v'));
     if (!target) return { names, hasShell: false };
     const cache = await caches.open(target);
     const keys = await cache.keys();
