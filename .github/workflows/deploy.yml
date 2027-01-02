@@ -101,6 +101,7 @@ jobs:
           python3 patches/background-session-notification-patch.py
           python3 patches/session-card-ui-patch.py
           python3 patches/overtime-ui-alert-patch.py
+          python3 patches/alarm-audio-resume-patch.py
           node --check _site/src/storage/browser-repository.js
           node --check _site/src/storage/validate-state.js
           python3 - <<'PY'
